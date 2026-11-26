@@ -9,6 +9,25 @@ import type { QueuedAnnouncement } from './announcementQueue.js';
  */
 export const ANNOUNCEMENT_QUEUE: QueuedAnnouncement[] = [
   {
+    // Price drop (owner, 2026-11-26): $8 a month / $80 a year. Every current subscriber was moved to the new
+    // price in Stripe, from their next renewal, no proration. {license} links the license panel's channel.
+    id: '2026-11-price-drop',
+    date: '2026-11-26',
+    ready: true,
+    title: '💥 PRICE DROP: T.C.P PREMIUM IS NOW $8 A MONTH',
+    description:
+      'Same Premium. Almost half the price. 🔥\n\n' +
+      '💎 **$8 a month** (was $15), or **$80 a year** (was $150): a year is still **2 months free**.\n\n' +
+      '✅ **Already subscribed?** You do nothing. Your next renewal is charged at the new price automatically, and your days stay exactly as they are.\n\n' +
+      '🎯 Everything is in it: the **Weapon Workshop**, the **Gen 8** recoil engine with **ACG**, **F.A.S.T. 2.0** aim shaping, **Drop Roll**, **Rapid Fire**, the **Elite Supporter** role and every update after them.',
+    fields: [
+      { name: '🚀 Get it', value: 'Press **Subscribe** ($8/month) or **Yearly** ($80/year) on the license panel in {license}.', inline: false },
+      { name: '💳 Your plan', value: 'See your next payment with **My plan** in the Elite Hub, or switch to yearly with **Manage subscription**.', inline: false },
+    ],
+    gif: 'tcp-price-drop.gif',
+    ping: '@everyone',
+  },
+  {
     // The paid key reset (2026-11-16): $2.99, resets the daily code limit automatically. {license} becomes a
     // link to the license panel's channel when posted (withChannelLinks).
     id: '2026-11-key-reset',
