@@ -46,9 +46,9 @@ describe('Weapon Workshop doc', () => {
     expect(content(WHAT)).toContain('check that you loaded the licensed script from the Discord, not the marketplace one');
     expect(content('Versions')).toContain('It has every feature except the Weapon Workshop and Premium');
     expect(content('Versions')).toContain('It has everything in the free version plus the Weapon Workshop');
-    expect(content('Menu Pages')).toContain('13. **WORKSHOP** (seven items: Weapon, Gun, Mag, Record, Scale Y, Scale X, Clear)');
+    expect(content('Menu Pages')).toContain('12. **WORKSHOP** (seven items: Weapon, Gun, Mag, Record, Scale Y, Scale X, Clear)');
     expect(content('Menu Pages')).toContain('The menu opens on MASTER, so LEFT once from there goes straight to the WORKSHOP');
-    expect(doc).toContain("a menu on the Zen's OLED screen: 13 groups in T.C.P Premium (Menu 2.0), 27 pages in the free version");
+    expect(doc).toContain("a menu on the Zen's OLED screen: 12 groups in T.C.P Premium (Menu 2.0), 27 pages in the free version");
   });
 
   it('no longer says there are no weapon profiles, and says what each version uses', () => {
@@ -60,7 +60,7 @@ describe('Weapon Workshop doc', () => {
   it('walks through a recording with PlayStation and Xbox buttons', () => {
     const steps = content(RECORD);
     expect(steps).toContain('Master and Anti-Recoil on');
-    expect(steps).toContain('L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 13/13. L1/R1 (LB/RB) moves between its seven items.');
+    expect(steps).toContain('L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 12/12. L1/R1 (LB/RB) moves between its seven items.');
     expect(steps).toContain('**Record** (4/7): press X (A). Two short buzzes mean it is ARMED. Close the menu with Circle (B).');
     expect(steps).toContain('aim with L2 (LT) first, then hold R2 (RT)');
     expect(steps).toContain('Three long buzzes mean COMPLETE: the pull is saved.');
@@ -116,8 +116,9 @@ describe('Weapon Workshop doc', () => {
 
   it('tells Premium players what to change instead of Vertical and Horizontal', () => {
     expect(content('Gun drifts left or right')).toContain('Horizontal Recoil is locked: adjust Scale X instead');
-    expect(content('Hip Fire Recoil')).toContain('or of the recorded pull, when a Weapon Workshop slot with one is selected');
-    expect(content('Anti Deadzone')).toContain('for a recorded Weapon Workshop slot, Scale Y and Scale X, or a REDO');
+    expect(content('Hip Fire Recoil')).toContain('R2 without L2 never pulls the aim');
+    expect(content('Anti Deadzone')).toContain('REDO the slots or raise Scale Y');
+    for (const setting of ['Hip Fire Recoil', 'Hip Fire Speed', 'Calibrate Recoil', 'Anti Deadzone', 'ADS Vertical']) expect(content('Settings that left Premium')).toContain(`**${setting}**`);
     expect(content(WHAT)).toContain('licensed downloads from before the Workshop do not have it');
   });
 });
@@ -276,9 +277,9 @@ describe('Workshop in the prompt and canned answers', () => {
     expect(systemPrompt).not.toMatch(/no weapon profiles/i);
   });
 
-  it('tells the assistant that Vertical, Horizontal and Calibrate are locked while a recorded pull is selected', () => {
-    expect(systemPrompt).toContain('While a Workshop slot with a recorded pull is selected (the home screen shows the slot and a PULL badge), Vertical Recoil, Horizontal Recoil and Calibrate Recoil are locked');
-    expect(systemPrompt).toContain('tune that gun with Scale Y and Scale X on the Workshop page, the last menu page (27/27 in current Premium, LEFT once from Master), or set Weapon OFF');
+  it('tells the assistant that Vertical and Horizontal are locked while a recorded pull is selected', () => {
+    expect(systemPrompt).toContain('While a Workshop slot with a recorded pull is selected (the home screen shows the slot and a PULL badge), Vertical Recoil and Horizontal Recoil are locked');
+    expect(systemPrompt).toContain('tune that gun with Scale Y and Scale X in the WORKSHOP group, the last one (12/12, LEFT once from MASTER), or set Weapon OFF');
   });
 
   it('no longer denies weapon profiles, and points to the Workshop in Premium', async () => {
@@ -298,8 +299,8 @@ describe('Workshop round 7 wording', () => {
     expect(messages).toContain('**HOLD LONGER / 20+ RND MAG** (VSS)');
     expect(content('Workshop: redo, clear and the four slots')).toContain('the session started far from what the gun needed');
     const notes = content('Workshop: notes on recording');
-    expect(notes).toContain('Anti Deadzone, switching Anti-Recoil off, or switching on Calibrate Recoil');
-    expect(notes).toContain('Changing Anti Deadzone makes every recorded pull reach the game stronger or weaker');
+    expect(notes).toContain('Scale Y or Scale X, or switching Anti-Recoil off');
+    expect(notes).toContain('If you used Anti Deadzone before 28 November 2026');
   });
 });
 
@@ -347,7 +348,7 @@ describe('Workshop round 8: the Mag item', () => {
 
   it('lists the Mag among the changes that end a recording, and explains magazines that do not fit', () => {
     const notes = content(NOTES);
-    expect(notes).toContain('changing the Weapon slot, the Gun, the Mag, Vertical or Horizontal Recoil, Scale Y or Scale X, Anti Deadzone');
+    expect(notes).toContain('changing the Weapon slot, the Gun, the Mag, Vertical or Horizontal Recoil, Scale Y or Scale X');
     expect(notes).toContain('Set Mag to the magazine you fire.');
     expect(notes).toContain('keep holding R2 (RT) on the mark until about 1.5 seconds after you started firing');
     expect(notes).toContain('With its own 10-round magazine, set Mag to 10 and keep holding R2 (RT) for about a second after the last shot; the card says 20+ RND MAG either way.');

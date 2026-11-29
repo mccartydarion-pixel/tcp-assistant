@@ -35,7 +35,6 @@ const PREMIUM_GROUP: Partial<Record<Setting, string>> = {
   vertical: 'RECOIL',
   horizontal: 'RECOIL',
   turn: 'RECOIL',
-  calibrate: 'RECOIL',
   fireSens: 'AIM',
   adsSens: 'AIM',
   scaleY: 'WORKSHOP',
@@ -45,7 +44,6 @@ const PREMIUM_GROUP: Partial<Record<Setting, string>> = {
   recovery: 'F.A.S.T.',
   turnRelease: 'F.A.S.T.',
   deadzone: 'STICK',
-  antiDeadzone: 'STICK',
 };
 
 const FREE_PAGE: Partial<Record<Setting, string>> = {
@@ -88,7 +86,9 @@ export function planFor(problem: ProblemKey, setup: Setup): Step[] {
         : [
             { text: `Raise **Vertical Recoil** by 2.${w('vertical')}`, repeat: 3 },
             { text: `Does it only climb while you move the stick (tracking or steering)? Lower **Turn Strength** to about 70.${w('turn')}` },
-            { text: `Try **Calibrate Recoil**${w('calibrate')}: arm it, then fire one long burst (over a second) holding the aim on one point. It sets Vertical and Horizontal for you.` },
+            setup.premium
+              ? { text: `Record the gun in the **Weapon Workshop**${w('record')}: three full magazines at a mark. It stores the pull that gun needs.` }
+              : { text: `Try **Calibrate Recoil**${w('calibrate')}: arm it, then fire one long burst (over a second) holding the aim on one point. It sets Vertical and Horizontal for you.` },
           ];
     case 'sinks':
       return [
@@ -139,16 +139,20 @@ export function planFor(problem: ProblemKey, setup: Setup): Step[] {
             { text: `Set **Steady Hold** to 0, 1 or 2.${w('steadyHold')}` },
           ];
     case 'jump':
-      return [
-        { text: `Raise **Anti Deadzone** by 2: DayZ's own deadzone is swallowing small movements.${w('antiDeadzone')}`, repeat: 2 },
-        {
-          text: `Anti Deadzone also lifts the recoil pull, so retune Vertical and Horizontal now${setup.premium ? ' (for a recorded Workshop slot: Scale Y and Scale X, or a REDO)' : ''}.`,
-        },
-      ];
+      // Anti Deadzone left Premium on 2026-11-28.
+      return setup.premium
+        ? [
+            { text: `Set **Deadzone** to 0, or as low as it goes without drift: it swallows small movements.${w('deadzone')}` },
+            { text: `Lower **Micro Precision** by 10: small movements pass more freely.${w('micro')}`, repeat: 2 },
+          ]
+        : [
+            { text: `Raise **Anti Deadzone** by 2: DayZ's own deadzone is swallowing small movements.${w('antiDeadzone')}`, repeat: 2 },
+            { text: 'Anti Deadzone also lifts the recoil pull, so retune Vertical and Horizontal now.' },
+          ];
     case 'rest':
       return [
         { text: `Raise **Deadzone** by 2 until the aim stops moving on its own (stick drift).${w('deadzone')}`, repeat: 3 },
-        { text: `If **Anti Deadzone** is above 0, lower it: too much makes the aim creep.${w('antiDeadzone')}` },
+        ...(setup.premium ? [] : [{ text: `If **Anti Deadzone** is above 0, lower it: too much makes the aim creep.${w('antiDeadzone')}` }]),
       ];
   }
 }

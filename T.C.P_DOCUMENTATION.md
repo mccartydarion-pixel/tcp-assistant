@@ -4,14 +4,14 @@ This is the authoritative reference for T.C.P. Assistant. It describes T.C.P ver
 
 ## Overview
 
-T.C.P (Tactical Competitive Pro) is a Cronus Zen script for DayZ on PlayStation and Xbox, and works with a PlayStation or Xbox controller. It is built for competitive PvP and is tuned entirely from a menu on the Zen's OLED screen: 13 groups in T.C.P Premium (Menu 2.0), 27 pages in the free version.
+T.C.P (Tactical Competitive Pro) is a Cronus Zen script for DayZ on PlayStation and Xbox, and works with a PlayStation or Xbox controller. It is built for competitive PvP and is tuned entirely from a menu on the Zen's OLED screen: 12 groups in T.C.P Premium (Menu 2.0), 27 pages in the free version.
 
 It does four main jobs:
 
 - **Anti-recoil**: pulls the aim down (and sideways) by a fixed amount while you fire, so the gun stays on target.
 - **Aim shaping**: shapes how the right stick feels while aiming down sights (ADS Accuracy 2.0 in the free version, F.A.S.T. 2.0 in Premium).
 - **Movement and utility**: Auto Run, Automatic Aim, Follow Lean, Lean Spam, Drop Shot / Crouch Shot, Auto Movement (moonwalk) and more.
-- **Controller tweaks**: Hair Triggers, Deadzone and Anti Deadzone.
+- **Controller tweaks**: Hair Triggers, Deadzone and (free version) Anti Deadzone.
 
 T.C.P Premium also has the **Weapon Workshop**: a recoil pull you record yourself for each of up to four guns (see Weapon Workshop (Premium)). Since the October 2026 updates Premium also runs the **Gen 8 Stable Core**, the recoil engine that delivers the recoil pull intelligently around your Workshop pull (see Gen 8 Stable Core (Premium)), which reads your thumb through **ACG**, the Adaptive Control Guardian; and your aim while aiming down sights is shaped by **F.A.S.T. 2.0** (see F.A.S.T. 2.0 (Premium)).
 
@@ -21,7 +21,7 @@ T.C.P cannot guarantee hits. DayZ has its own weapon sway, random recoil, server
 
 There are two ways to get T.C.P:
 
-- **Free version** on the Cronus marketplace. It has every feature except the Weapon Workshop and Premium's engines (Gen 8 with ACG, and F.A.S.T. 2.0), and no lock. It has three manual Weapon Profiles instead.
+- **Free version** on the Cronus marketplace. It has every feature except the Weapon Workshop and Premium's engines (Gen 8 with ACG, and F.A.S.T. 2.0), and no lock. It has three manual Weapon Profiles instead, and still has Hip Fire Recoil, Calibrate Recoil, Anti Deadzone and ADS Vertical, which left Premium on 28 November 2026 (see Settings that left Premium).
 - **T.C.P Premium**, the licensed version from the T.C.P Discord ($8 a month, or $80 a year with the **Yearly** button; subscribers become **Elite Supporters**). It has everything in the free version plus the Weapon Workshop, the Gen 8 Stable Core with ACG and F.A.S.T. 2.0 aim shaping (in place of the free version's ADS Accuracy and Motion Intel), and needs an unlock code from the Discord (see License and Unlock Codes).
 
 Where to get each one is under Downloading the script: the free version from the **Download** button in the DayZ channel, Premium in your direct messages after you **Subscribe** (or with **Download Premium**).
@@ -50,9 +50,9 @@ Button names in this guide are PlayStation names. See Xbox controllers below for
 ### Menu controls
 
 - **Open or close the menu**: hold L2 and press OPTIONS.
-- **Change page**: LEFT and RIGHT on the D-pad. In **T.C.P Premium** (Menu 2.0, since 28 October 2026) LEFT and RIGHT step through **13 groups** (11 until 29 October 2026, when HIP FIRE and RAPID FIRE joined) and the header bar names the group with its number (for example RECOIL 02/13); L1 and R1 step through the group's items, and the name row shows the item with its position (Vertical Recoil 2/6). Every setting works exactly as it did on its own page.
+- **Change page**: LEFT and RIGHT on the D-pad. In **T.C.P Premium** (Menu 2.0, since 28 October 2026) LEFT and RIGHT step through **12 groups** (13 from 29 October to 28 November 2026) and the header bar names the group with its number (for example RECOIL 02/12); L1 and R1 step through the group's items, and the name row shows the item with its position (Vertical Recoil 2/4). Every setting works exactly as it did on its own page.
 - **Change a value**: UP and DOWN. Holding UP or DOWN repeats after a short delay.
-- **Change a value faster**: hold X while pressing UP or DOWN to move in steps of 10 (on the settings that step by 5, ADS Horizontal, Rapid Fire and Hip Fire Speed, ten steps: 25 or 50).
+- **Change a value faster**: hold X while pressing UP or DOWN to move in steps of 10 (on the settings that step by 5, ADS Horizontal and Rapid Fire, it is 25 or 50).
 - **Switch something on or off**: X.
 - **Move between items on a multi-item page** (Lean Spam, Drop Shot, Auto Movement, and in Premium every group, Drop Roll and the Workshop): L1 and R1.
 - **Save and exit**: press Circle, or close the menu with L2 + OPTIONS. Settings are saved when the menu closes.
@@ -111,21 +111,20 @@ The free version's menu has 27 pages, in this order:
 26. Motion Intel (on/off)
 27. Weapon Profiles (free version only: three manual profiles, P1 to P3, each its own Vertical and Horizontal for one gun; OFF uses Vertical and Horizontal)
 
-**T.C.P Premium** (Menu 2.0, since 28 October 2026) puts its settings in **13 groups** (11 until 29 October 2026, when HIP FIRE and RAPID FIRE were added) instead of pages. LEFT and RIGHT move between groups, L1 and R1 between a group's items; the header bar shows the group's name and number (RECOIL 02/13) and the name row the item and its position (Vertical Recoil 2/6). The menu opens on MASTER, so LEFT once from there goes straight to the WORKSHOP, LEFT twice to MOVEMENT and LEFT three times to DROP ROLL. The groups, in RIGHT order:
+**T.C.P Premium** (Menu 2.0, since 28 October 2026) puts its settings in **12 groups** (13 from 29 October to 28 November 2026, when HIP FIRE left; see Settings that left Premium) instead of pages. LEFT and RIGHT move between groups, L1 and R1 between a group's items; the header bar shows the group's name and number (RECOIL 02/12) and the name row the item and its position (Vertical Recoil 2/4). The menu opens on MASTER, so LEFT once from there goes straight to the WORKSHOP, LEFT twice to MOVEMENT and LEFT three times to DROP ROLL. The groups, in RIGHT order:
 
 1. **MASTER**: Master Controls (on/off)
-2. **RECOIL**: Anti Recoil, Vertical Recoil, Horizontal Recoil, Turn Strength, Hip Fire Recoil, Calibrate Recoil
-3. **AIM**: ADS Profile, ADS Sens, ADS Horizontal, ADS Vertical, Fire Sens
-4. **HIP FIRE**: Hip Fire Speed (since 29 October 2026; see Hip Fire Speed (Premium))
-5. **F.A.S.T.**: F.A.S.T. (on/off), Micro Precision, Track Response, Turn Release, Recovery Speed (see F.A.S.T. 2.0 (Premium))
-6. **STICK**: Deadzone, Anti Deadzone, Hair Triggers
-7. **ASSISTS**: Auto Run, Automatic Aim, Follow Lean
-8. **RAPID FIRE** (since 29 October 2026; three items: on/off, Press ms, Release ms; see Rapid Fire (Premium))
-9. **LEAN SPAM** (four items: on/off, Fire Only, Direction, Lean Time)
-10. **DROP SHOT** (seven items: on/off, Double Tap, Drop on Fire, Stand Up After, Hold Time, Cooldown, Stance)
-11. **DROP ROLL** (six items: on/off, Stand Up, Active Window, Shoulder On, Shoulder Off, LX Reversal; see Drop Roll (Premium))
-12. **MOVEMENT**: Auto Movement (six items: on/off, Stop on ADS, Do 180, Left Time, Right Time, Strafe Amount)
-13. **WORKSHOP** (seven items: Weapon, Gun, Mag, Record, Scale Y, Scale X, Clear)
+2. **RECOIL**: Anti Recoil, Vertical Recoil, Horizontal Recoil, Turn Strength
+3. **AIM**: ADS Profile, ADS Sens, ADS Horizontal, Fire Sens
+4. **F.A.S.T.**: F.A.S.T. (on/off), Micro Precision, Track Response, Turn Release, Recovery Speed (see F.A.S.T. 2.0 (Premium))
+5. **STICK**: Deadzone, Hair Triggers
+6. **ASSISTS**: Auto Run, Automatic Aim, Follow Lean
+7. **RAPID FIRE** (since 29 October 2026; three items: on/off, Press ms, Release ms; see Rapid Fire (Premium))
+8. **LEAN SPAM** (four items: on/off, Fire Only, Direction, Lean Time)
+9. **DROP SHOT** (seven items: on/off, Double Tap, Drop on Fire, Stand Up After, Hold Time, Cooldown, Stance)
+10. **DROP ROLL** (six items: on/off, Stand Up, Active Window, Shoulder On, Shoulder Off, LX Reversal; see Drop Roll (Premium))
+11. **MOVEMENT**: Auto Movement (six items: on/off, Stop on ADS, Do 180, Left Time, Right Time, Strafe Amount)
+12. **WORKSHOP** (seven items: Weapon, Gun, Mag, Record, Scale Y, Scale X, Clear)
 
 Every setting keeps its range, default and saved slot; only the way you reach it changed. Premium has no Motion Intel or Weapon Profiles page.
 
@@ -136,11 +135,11 @@ Every setting keeps its range, default and saved slot; only the way you reach it
 | Vertical Recoil | 0 to 100 | 25 |
 | Horizontal Recoil | -50 to 50 | 3 |
 | Turn Strength | 0 to 100 | 100 |
-| Hip Fire Recoil | 0 to 100 (0 = off) | 0 |
+| Hip Fire Recoil (free version) | 0 to 100 (0 = off) | 0 |
 | Deadzone | 0 to 30 (0 = off) | 0 |
-| Anti Deadzone | 0 to 40 (0 = off) | 0 |
+| Anti Deadzone (free version) | 0 to 40 (0 = off) | 0 |
 | ADS Sens | 0 to 100 | 90 |
-| ADS Vertical | 25 to 200 | 100 |
+| ADS Vertical (free version) | 25 to 200 | 100 |
 | ADS Horizontal (Premium) | 25 to 100 | 100 |
 | Fire Sens | 20 to 100 (100 = off) | 100 |
 | Precision | 0 to 100 (0 = off) | 0 |
@@ -155,7 +154,6 @@ Every setting keeps its range, default and saved slot; only the way you reach it
 | Drop Roll Shoulder On / Shoulder Off (Premium) | 10 to 100 ms | 30 / 30 |
 | Drop Roll LX Reversal (Premium) | 50 to 400 ms | 195 |
 | Rapid Fire Press / Release (Premium) | 20 to 200 ms | 40 / 40 |
-| Hip Fire Speed (Premium) | 25 to 200 | 100 |
 | Do 180 | -1 to 1000 ms (0 = off) | 0 |
 | Left Time / Right Time | 40 to 600 ms | 180 |
 | Strafe Amount | 10 to 100 | 100 |
@@ -209,11 +207,13 @@ Lower it (try around 40) if the gun climbs when you steer or track mid-burst. Ke
 
 ### Hip Fire Recoil
 
-Hip Fire Recoil (default 0, off) lets anti-recoil work when you fire without aiming (R2 alone). The value is a percentage of your normal Vertical and Horizontal (or of the recorded pull, when a Weapon Workshop slot with one is selected in T.C.P Premium). Note that with it on, the script also pulls the stick whenever you press R2 without L2, including melee and driving.
+Hip Fire Recoil is in the **free version** only (it left T.C.P Premium on 28 November 2026: there, R2 without L2 never pulls the aim, so eating, driving and melee are untouched). If your aim is pulled down while you eat or drive, set Hip Fire Recoil to 0; on a Premium copy older than that, set it to 0 or press **Download Premium** for the current one. If it still happens, L2 is being read as held: both triggers together count as aiming and firing (braking and accelerating at once in a car, or an L2 that does not return to rest).
+
+In the free version Hip Fire Recoil (default 0, off) lets anti-recoil work when you fire without aiming (R2 alone). The value is a percentage of your normal Vertical and Horizontal. Note that with it on, the script also pulls the stick whenever you press R2 without L2, including melee and driving.
 
 ### Calibrate Recoil
 
-Calibrate Recoil sets Vertical and Horizontal for you:
+Calibrate Recoil is in the **free version** only (it left T.C.P Premium on 28 November 2026: record the gun in the Weapon Workshop, or set Vertical and Horizontal by hand). It sets Vertical and Horizontal for you:
 
 1. Turn Calibrate Recoil on and close the menu.
 2. Aim at a fixed point (a wall works well) and fire a burst of at least one second, holding the sights on that point with your thumb.
@@ -221,7 +221,7 @@ Calibrate Recoil sets Vertical and Horizontal for you:
 
 A tap or a burst shorter than one second is ignored and calibration stays armed. Run it two or three times for the best result. It measures the pull that kept the gun on target, so it only works if you actually hold the gun steady.
 
-In T.C.P Premium, Calibrate Recoil cannot be switched on while a Weapon Workshop slot with a recorded pull is selected (the hint says PULL IN USE), because that pull replaces Vertical and Horizontal.
+On a Premium copy from before 28 November 2026, Calibrate Recoil cannot be switched on while a Weapon Workshop slot with a recorded pull is selected (the hint says PULL IN USE), because that pull replaces Vertical and Horizontal.
 
 ## Weapon Workshop (Premium)
 
@@ -232,7 +232,7 @@ The Weapon Workshop is part of **T.C.P Premium**, the licensed script from the T
 - **Four slots**, W1 to W4. Any gun can go in any slot.
 - Each slot holds **one steady pull** (a Vertical and a Horizontal value) for one gun. It is not a recoil pattern: DayZ gives every shot of a magazine the same expected kick, so one steady pull is what a gun needs.
 - **Weapon OFF** (the default): T.C.P fires your Vertical and Horizontal Recoil exactly as before.
-- Where it is: the last group, **WORKSHOP** (13/13 since 29 October 2026, 11/11 from Menu 2.0 of 28 October; before that the last page, 27/27). Open the menu with L2 + OPTIONS (LT + Menu) and press LEFT once.
+- Where it is: the last group, **WORKSHOP** (12/12 since 28 November 2026, 13/13 before that). Open the menu with L2 + OPTIONS (LT + Menu) and press LEFT once.
 - **Premium only.** T.C.P Premium is the licensed version from the Discord: $8 a month or $80 a year, unlocked with a code from the license channel (see License and Unlock Codes). Subscribing gives you the Elite Supporter role and sends you the script in your DMs. The free marketplace version has 26 pages and no Workshop, so if you cannot find the Workshop page, check that you loaded the licensed script from the Discord, not the marketplace one, and that it is the latest copy: press **Download Premium** on the license panel (licensed downloads from before the Workshop do not have it).
 - You can use it with a PlayStation or an Xbox controller; it works the same on both. Button names here are PlayStation first, Xbox in brackets.
 
@@ -240,7 +240,7 @@ The Weapon Workshop is part of **T.C.P Premium**, the licensed script from the T
 
 Before you start: Master and Anti-Recoil on, your normal in-game sensitivity and attachments, and a wall with a small mark to aim at.
 
-1. **Open the Workshop**: L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 13/13. L1/R1 (LB/RB) moves between its seven items.
+1. **Open the Workshop**: L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 12/12. L1/R1 (LB/RB) moves between its seven items.
 2. **Weapon** (1/7): UP/DOWN to pick a slot, W1 to W4. The other six items appear once a slot is picked.
 3. **Gun** (2/7): pick the gun you are holding. T.C.P uses it, with Mag, to know how long your magazine fires. The gun list: M4-A1, M16-A2, KA-M, KA-74, KAS-74U, KA-101, LAR, AUR AX, VIKHR, SVAL, VSS, BIZON, SG5-K, USG-45, LE-MAS, and OTHER for a gun that is not listed. The slots start out as W1 M4-A1, W2 KA-M, W3 LAR and W4 VIKHR. Changing the Gun sets Mag to that gun's standard magazine.
 4. **Mag** (3/7): set the number of rounds in the magazine you will fire, 5 to 100 (UP/DOWN; hold X (A) to move 10 at a time). It starts at the gun's standard magazine: 30 for most guns, 20 for the LAR, SVAL and VSS, 64 for the BIZON, and 25 for the USG-45, LE-MAS and OTHER. The page shows the rounds and how long that magazine fires, for example 30 RND 2.0S. Set it to your real magazine, for example Mag 60 for a 60-round M4 magazine or Mag 20 for a 20-round KA-M magazine: T.C.P measures each spray over that time. At the standard magazine nothing changes.
@@ -294,7 +294,7 @@ What the recorder card or the Workshop page says, and the fix:
 - **CANCELLED**: you opened the menu during a spray. The recorder is still armed; fire again. It does not buzz and does not count toward stopping the session.
 - **STOPPED / NOT SAVED**: the session stopped and nothing was saved, after too many thrown-out sprays (two STICK MOVED, or three thrown out for any reason except CANCELLED, without a counted spray in between) or 90 seconds without a counted spray (TIMED OUT). Arm Record again.
 - **PULL: SCALE Y / PULL: SCALE X** (Vertical or Horizontal Recoil page): locked while a pull fires. Use Scale Y or Scale X, or set Weapon OFF.
-- **PULL IN USE** (Calibrate Recoil page): Calibrate is not available while a pull fires.
+- **PULL IN USE** (Calibrate Recoil page, Premium copies from before 28 November 2026): Calibrate is not available while a pull fires.
 - **RECORD FIRST** (Scale Y or Scale X): the slot has no pull yet. Record it first.
 - **MASTER IS OFF** (Record): Master is off. Press RIGHT once to go to the Master page (it wraps round from the Workshop), press X (A) to turn it on, then LEFT once back to the Workshop and arm again. Or close the menu, hold L3 + R3 (LS + RS) for one second, and come back; the hold does nothing while the menu is open.
 - **ANTI RECOIL OFF** (Record): Anti-Recoil is switched off, so nothing can be recorded. Turn it on on the Anti-Recoil page (page 2) and arm again.
@@ -317,14 +317,14 @@ The controller rumbles to tell you what the recorder is doing:
 
 - While the recorder is armed, Drop on Fire and Lean Spam pause (going prone or leaning moves your view). They work again when the session ends.
 - Opening the menu during a spray cancels that spray (CANCELLED); the recorder stays armed.
-- These end a recording and save nothing (one short buzz): X (A) on Record again, changing the Weapon slot, the Gun, the Mag, Vertical or Horizontal Recoil, Scale Y or Scale X, Anti Deadzone, switching Anti-Recoil off, or switching on Calibrate Recoil. Clear and Master off end it too.
+- These end a recording and save nothing (one short buzz): X (A) on Record again, changing the Weapon slot, the Gun, the Mag, Vertical or Horizontal Recoil, Scale Y or Scale X, or switching Anti-Recoil off. Clear and Master off end it too.
 - Before recording an empty slot, set Vertical Recoil roughly right for that gun. A gun far stronger than your Vertical can end in STICK MOVED / VERTICAL UP.
 - Set Mag to the magazine you fire. At the wrong Mag a big magazine is only partly measured, and a small one runs dry before the window ends (TOO SHORT / FULL MAG if you let go as it empties).
 - A very short magazine (about 15 rounds or fewer on a fast gun such as the M4-A1) still records: keep holding R2 (RT) on the mark until about 1.5 seconds after you started firing.
 - VSS: record with a 20- or 30-round magazine (Mag 20 or 30). With its own 10-round magazine, set Mag to 10 and keep holding R2 (RT) for about a second after the last shot; the card says 20+ RND MAG either way. SVAL and VSS: hold R2 (RT) a moment after the last shot.
 - The recording measures what the game received from T.C.P and your thumb together, so hold the mark as steadily as you can.
 - Since 29 October 2026 the stored Vertical is the average of sprays 2 and 3 (they fire the session's own pull and measure near what the gun needs, where spray 1 is still catching up) and the stored Horizontal the middle value of the three. In our model this brought the stored pull closer to the gun's need (average error 0.87 to 0.77 units, the worst case 5.8 to 4.3). Nothing changes in how you record.
-- Changing your in-game sensitivity or attachments changes what a gun needs: REDO that slot. Changing Anti Deadzone makes every recorded pull reach the game stronger or weaker: REDO the slots, or adjust their Scale Y and Scale X.
+- Changing your in-game sensitivity or attachments changes what a gun needs: REDO that slot. If you used Anti Deadzone before 28 November 2026, when it left Premium, your recorded pulls now reach the game a little weaker: REDO the slots, or raise their Scale Y.
 
 ## Gen 8 Stable Core (Premium)
 
@@ -347,7 +347,6 @@ There is nothing to set up. The free version uses the earlier Stable Core delive
 - **Scale Y and Scale X** still scale a recorded pull, once, as before.
 - **Turn Strength** still sets how much moving the stick weakens the pull: 100 is the full effect, 0 means your stick never weakens it.
 - **Motion Intel** is not in Premium since 22 October 2026: Gen 8 reads your thumb through ACG instead (see below).
-- **Anti Deadzone** still lifts the pull as before.
 
 ### Gen 8 tuning tips
 
@@ -377,7 +376,7 @@ It moves between them smoothly, per axis: while you track sideways, the axis you
 
 ### F.A.S.T. 2.0 settings
 
-The F.A.S.T. pages are the old ADS pages, renamed. Each is 0 to 100 and starts at **50**: the first time the update runs it sets all four to 50 for both ADS profiles, once. Your ADS Sens, ADS Vertical and Fire Sens carry over and work exactly as before (ADS Sens is applied once).
+The F.A.S.T. pages are the old ADS pages, renamed. Each is 0 to 100 and starts at **50**: the first time the update runs it sets all four to 50 for both ADS profiles, once. Your ADS Sens and Fire Sens carry over and work exactly as before (ADS Sens is applied once).
 
 - **F.A.S.T.** (page 3, on/off, default on): switches the whole aiming system. Off gives your raw stick.
 - **Micro Precision** (page 21): how much finer fine aim gets, and how wide the fine-aim zone is. Higher is finer.
@@ -397,7 +396,7 @@ The F.A.S.T. pages are the old ADS pages, renamed. Each is 0 to 100 and starts a
 
 ## ADS Accuracy 2.0
 
-This section is the **free version's** ADS Accuracy. T.C.P Premium uses F.A.S.T. 2.0 instead (see F.A.S.T. 2.0 (Premium)); ADS Sens, ADS Vertical, Fire Sens and ADS Profiles below work the same in both.
+This section is the **free version's** ADS Accuracy. T.C.P Premium uses F.A.S.T. 2.0 instead (see F.A.S.T. 2.0 (Premium)); ADS Sens, Fire Sens and ADS Profiles below work the same in both; ADS Vertical is the free version's and ADS Horizontal is Premium's.
 
 ADS Accuracy shapes the right stick while you hold L2. With every setting at its default (Precision 0, Easing 0, Steady Hold 0, Response 100, Fire Sens 100, ADS Vertical 100), the aim is simply your stick times ADS Sens. Change one setting at a time.
 
@@ -407,9 +406,9 @@ ADS Sens (default 90) is your overall aiming speed while aiming down sights, as 
 
 ### ADS Vertical
 
-ADS Vertical (25 to 200, default 100) changes only the up/down aiming speed. Above 100 makes vertical faster, below 100 slower. Use it to balance the two axes inside the script instead of changing DayZ's own sensitivity (which would also mean retuning Vertical Recoil).
+ADS Vertical is in the **free version** only (it left T.C.P Premium on 28 November 2026; there it is always 100, so balance up/down with DayZ's own vertical aiming sensitivity, then retune Vertical Recoil or REDO your Workshop slots). ADS Vertical (25 to 200, default 100) changes only the up/down aiming speed. Above 100 makes vertical faster, below 100 slower. Use it to balance the two axes inside the script instead of changing DayZ's own sensitivity (which would also mean retuning Vertical Recoil).
 
-**ADS Horizontal (Premium)**: ADS Horizontal (25 to 100, default 100 = as before) changes only the left/right aiming speed while you hold L2: at 70 your sideways aim is 70% as fast, up/down is unchanged. It is the second item of ADS Vertical's page (L1/R1 between ADS Vertical and ADS Horizontal; in Menu 2.0 the AIM group's item 3/5), per ADS profile, and it never touches the horizontal recoil correction, hip fire or F.A.S.T.'s curves: it scales your own stick after them. Up/Down step 5 (25 with X held).
+**ADS Horizontal (Premium)**: ADS Horizontal (25 to 100, default 100 = as before) changes only the left/right aiming speed while you hold L2: at 70 your sideways aim is 70% as fast, up/down is unchanged. It is in the AIM group (item 3/4), per ADS profile, and it never touches the horizontal recoil correction, hip fire or F.A.S.T.'s curves: it scales your own stick after them. Up/Down step 5 (25 with X held).
 
 ### Fire Sens
 
@@ -470,9 +469,9 @@ Holding L1 or R1 yourself pauses it. Leaning also moves your own sights, so if y
 
 Rapid Fire (T.C.P Premium, since 29 October 2026, off by default) fires a semi-automatic gun as fast as you set while you hold R2 (RT) and aim with L2 (LT). It lets the trigger through for **Press ms** and takes it away for **Release ms** (20 to 200 ms each, steps of 5; the defaults 40 / 40 give about 12 presses a second), from the moment you pull R2, for as long as you hold both triggers. Let go of R2 or L2 and it stops at once.
 
-- **Only while aiming.** R2 without L2 (hip fire) is never pulsed, so a hip-fire shot, melee and driving work exactly as before.
-- **Nothing else sees the pulses.** Every other feature that reads the trigger (the recoil pull, the Weapon Workshop recorder, Calibrate Recoil, Lean Spam) reads your real trigger, so it behaves exactly as before; only what the game receives is pulsed.
-- **Where**: the **RAPID FIRE** group (RIGHT seven times from MASTER). L1/R1 move between its three items: **Rapid Fire** (X for on/off), **Press ms** and **Release ms** (UP/DOWN step 5, 50 with X held). The settings are saved when you close the menu; a factory reset puts them back to off, 40 / 40.
+- **Only while aiming.** R2 without L2 is never pulsed, so eating, melee and driving work exactly as before.
+- **Nothing else sees the pulses.** Every other feature that reads the trigger (the recoil pull, the Weapon Workshop recorder, Lean Spam) reads your real trigger, so it behaves exactly as before; only what the game receives is pulsed.
+- **Where**: the **RAPID FIRE** group (RIGHT six times from MASTER). L1/R1 move between its three items: **Rapid Fire** (X for on/off), **Press ms** and **Release ms** (UP/DOWN step 5, 50 with X held). The settings are saved when you close the menu; a factory reset puts them back to off, 40 / 40.
 - **Tuning**: if the game misses shots, raise Press ms (60 or more); for a faster rate lower both. A full-auto gun sprays as before or a little slower, since the game sees the trigger let go between presses.
 
 ### Drop Shot and Crouch Shot
@@ -518,14 +517,19 @@ Deadzone (0 to 30, default 0 = off) ignores small right-stick movements near the
 
 ### Anti Deadzone
 
-Anti Deadzone (0 to 40, default 0 = off) skips over DayZ's own deadzone, so small stick movements register instead of doing nothing and then jumping. Raise it until the aim starts creeping on its own, then go back one step. It also strengthens the recoil pull, so retune Vertical and Horizontal after changing it (for a recorded Weapon Workshop slot, Scale Y and Scale X, or a REDO).
+Anti Deadzone is in the **free version** only (it left T.C.P Premium on 28 November 2026, because it also amplified small thumb shake and changed every recorded pull; a Premium player whose recorded pulls feel weaker since should REDO the slots or raise Scale Y). Anti Deadzone (0 to 40, default 0 = off) skips over DayZ's own deadzone, so small stick movements register instead of doing nothing and then jumping. Raise it until the aim starts creeping on its own, then go back one step. It also strengthens the recoil pull, so retune Vertical and Horizontal after changing it.
 
-### Hip Fire Speed (Premium)
+### Settings that left Premium
 
-Hip Fire Speed (T.C.P Premium, since 29 October 2026; 25 to 200%, default 100 = as before) scales your right stick, both axes, whenever you are **not** aiming (L2 up). At 150 the camera turns half as fast again from the hip; at 50 half as fast. The moment you hold L2 your ADS aim is exactly what it was: ADS Sens, ADS Vertical, ADS Horizontal and F.A.S.T. 2.0 are untouched, and so is Hip Fire Recoil (the recoil pull is added after it, so it is never scaled). Deadzone acts before it and Anti Deadzone after it, as for every stick value.
+On 28 November 2026 five settings were taken out of **T.C.P Premium**, to make the menu simpler and stop them causing problems. Each is now fixed at its neutral value, whatever was saved on the Zen before, and the menu has 12 groups:
 
-- **Where**: the **HIP FIRE** group (RIGHT three times from MASTER), one value; UP/DOWN step 5, 50 with X held. Saved when you close the menu; a factory reset puts it back to 100.
-- It is not Hip Fire Recoil: that one adds a recoil pull to hip-fire shots; Hip Fire Speed changes how fast your own stick turns the camera from the hip.
+- **Hip Fire Recoil**: in DayZ a held gun does not fire on R2 alone, so it only pulled the aim down while eating or driving. Now R2 without L2 never moves the aim.
+- **Hip Fire Speed** (and the HIP FIRE group): use DayZ's own sensitivity for your look speed.
+- **Calibrate Recoil**: record the gun in the Weapon Workshop, or set Vertical and Horizontal by hand.
+- **Anti Deadzone**: it amplified small thumb shake and changed every recorded pull. If you had it above 0, recorded pulls feel a little weaker now: REDO the slot or raise its Scale Y.
+- **ADS Vertical**: use DayZ's own vertical aiming sensitivity, then retune Vertical Recoil or REDO your slots. If it was at 100 nothing changes.
+
+Everything else is unchanged: your other settings, ADS profiles and Workshop recordings carry over. The free version keeps Hip Fire Recoil, Calibrate Recoil, Anti Deadzone and ADS Vertical (it never had Hip Fire Speed). A Premium copy that still shows them is an older one: press **Download Premium** for the current one.
 
 ### Motion Intel
 
@@ -541,7 +545,7 @@ Most "it feels wrong" problems start with DayZ's own controller sensitivity, not
 
 ### Gun climbs during a burst
 
-Vertical Recoil is too low. Raise it 1 or 2 at a time. Or run Calibrate Recoil. If it only climbs while you move the stick (tracking or steering), lower Turn Strength instead. With a recorded pull selected in the Weapon Workshop (Premium), Vertical Recoil is locked: raise Scale Y instead.
+Vertical Recoil is too low. Raise it 1 or 2 at a time. Or, in the free version, run Calibrate Recoil; in Premium, record the gun in the Weapon Workshop. If it only climbs while you move the stick (tracking or steering), lower Turn Strength instead. With a recorded pull selected in the Weapon Workshop (Premium), Vertical Recoil is locked: raise Scale Y instead.
 
 ### Aim gets pulled down / sinks
 
@@ -565,11 +569,11 @@ Free version: Easing is too high. Lower it. Also check Steady Hold is 0 to 2. Pr
 
 ### Small movements do nothing, then the aim jumps
 
-DayZ's deadzone is swallowing small movements. Raise Anti Deadzone a little, then retune Vertical and Horizontal (for a recorded Weapon Workshop slot, Scale Y and Scale X, or a REDO).
+DayZ's deadzone is swallowing small movements. First lower Deadzone toward 0. In the free version, raise Anti Deadzone a little, then retune Vertical and Horizontal. In Premium, lower Micro Precision a little, so small movements pass more freely.
 
 ### Aim moves when the stick is at rest
 
-Stick drift. Raise Deadzone until it stops. If you use Anti Deadzone, lower it, because too much causes creeping.
+Stick drift. Raise Deadzone until it stops. In the free version, if you use Anti Deadzone, lower it, because too much causes creeping.
 
 ## Troubleshooting
 
@@ -739,6 +743,6 @@ New members: press **Get started** in the welcome channel. Pick your controller 
 - T.C.P cannot remove DayZ's random recoil, weapon sway, stamina effects, latency or desync.
 - There are no recoil patterns or phases. The free version uses one Vertical/Horizontal pair for every gun, and different guns may need different values. T.C.P Premium can store a recorded pull for up to four guns in the Weapon Workshop.
 - The script cannot see your stance or which gun you hold. In the Workshop you pick the slot yourself.
-- With Hip Fire Recoil above 0, R2 alone also pulls the stick, including melee and driving.
+- In the free version, with Hip Fire Recoil above 0, R2 alone also pulls the stick, including eating, melee and driving. Premium never pulls without L2 since 28 November 2026, but it cannot tell L2 + R2 in a car from aiming and firing.
 - Rapid Fire (Premium) pulses the trigger the game receives while you aim; it cannot tell a semi-automatic gun from a full-auto one, so a full-auto gun may spray a little slower with it on.
 - Results depend on DayZ's own controller sensitivity settings.

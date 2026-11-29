@@ -40,16 +40,16 @@ function overview(links: InfoLinks): InfoSection[] {
         {
           name: '🎯 Stable Core anti-recoil',
           value:
-            'A steady pull against recoil while you aim and fire, set with **Vertical** and **Horizontal Recoil**. It backs off when you flick, holds while you track and fades out smoothly when you stop. **Calibrate Recoil** can set it from one burst.',
+            'A steady pull against recoil while you aim and fire, set with **Vertical** and **Horizontal Recoil**. It backs off when you flick, holds while you track and fades out smoothly when you stop. In the free version **Calibrate Recoil** can set it from one burst.',
         },
         {
           name: '🔭 ADS Accuracy 2.0',
-          value: 'Shape the stick while aiming: ADS Sens, ADS Vertical, Fire Sens, Precision, Easing, Response and Steady Hold, with two ADS profiles.',
+          value: 'Shape the stick while aiming: ADS Sens, ADS Vertical (free) or ADS Horizontal (Premium), Fire Sens, Precision, Easing, Response and Steady Hold, with two ADS profiles.',
         },
         { name: '⬇️ Drop Shot & Crouch Shot', value: 'Go prone (or crouch) the moment you aim and fire, then stand back up. Off until you switch it on.' },
         { name: '↔️ Follow Lean & Lean Spam', value: 'Lean with the left stick while aiming, or rock left and right in a fight so your head is harder to hit.' },
         { name: '🏃 Auto Run & Auto Movement', value: 'Auto Run holds sprint for you. Auto Movement (moonwalk) runs forward while strafing in a rhythm, with an optional 180 turn.' },
-        { name: '🎮 Controller tweaks', value: 'Automatic Aim, Hair Triggers, Deadzone and Anti Deadzone.' },
+        { name: '🎮 Controller tweaks', value: 'Automatic Aim, Hair Triggers, Deadzone and (free version) Anti Deadzone.' },
         {
           name: '🔫 Weapon Workshop · Premium',
           value: 'Record the recoil pull each gun needs, right on the Zen, in up to four weapon slots. Pick the slot when you switch guns.',
@@ -146,7 +146,7 @@ function faq(links: InfoLinks): InfoSection[] {
         {
           name: 'How do I set Vertical and Horizontal Recoil?',
           value:
-            '**Check your in-game aim sensitivity first:** a higher in-game vertical sensitivity needs a lower Vertical. Gun climbs: raise **Vertical** 1–2 at a time. Aim sinks: lower it. Drifts right: lower **Horizontal**; drifts left: raise it. Or let **Calibrate Recoil** set both from a one-second burst at a wall.',
+            '**Check your in-game aim sensitivity first:** a higher in-game vertical sensitivity needs a lower Vertical. Gun climbs: raise **Vertical** 1–2 at a time. Aim sinks: lower it. Drifts right: lower **Horizontal**; drifts left: raise it. Or, in the free version, let **Calibrate Recoil** set both from a one-second burst at a wall; in Premium, record the gun in the **Weapon Workshop**.',
         },
         {
           name: 'What does Turn Strength do?',

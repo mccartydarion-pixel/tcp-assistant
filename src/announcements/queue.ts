@@ -9,6 +9,27 @@ import type { QueuedAnnouncement } from './announcementQueue.js';
  */
 export const ANNOUNCEMENT_QUEUE: QueuedAnnouncement[] = [
   {
+    // The feature cuts (Premium, 2026-11-28): Hip Fire Recoil, Hip Fire Speed, Calibrate Recoil, Anti Deadzone and ADS
+    // Vertical left Premium; 12 groups. {license} links the license panel's channel.
+    id: '2026-11-cleaner-premium',
+    date: '2026-11-28',
+    ready: true,
+    title: '🧹 PREMIUM UPDATE: CLEANER, SIMPLER, AND R2 IS YOURS AGAIN',
+    description:
+      'You told us what got in the way. We took it out. 🔥\n\n' +
+      '🍖 **EAT. DRIVE. SWING.** R2 on its own never pulls your aim any more. The recoil pull works while you **aim and fire** (L2 + R2), and only then.\n\n' +
+      '🧭 **MENU 2.0: 12 GROUPS, 5 FEWER SETTINGS.** MASTER, RECOIL, AIM, F.A.S.T., STICK, ASSISTS, RAPID FIRE, LEAN SPAM, DROP SHOT, DROP ROLL, MOVEMENT, WORKSHOP. RECOIL and AIM are four items each, STICK is two.\n\n' +
+      '✂️ **WHAT LEFT PREMIUM:** Hip Fire Recoil, Hip Fire Speed, Calibrate Recoil, Anti Deadzone and ADS Vertical. Anything you had saved for them is ignored, so nothing hidden keeps running.\n\n' +
+      '🎯 **WHAT STAYED THE SAME:** the **Gen 8** recoil engine, **ACG**, **F.A.S.T. 2.0**, the **Weapon Workshop**, **Rapid Fire**, **Drop Roll**, your ADS profiles and every recording you made.',
+    fields: [
+      { name: '🛠️ Did you use one of them?', value: '**Anti Deadzone:** your recorded pulls feel a little weaker now. REDO the slot or raise its Scale Y.\n**ADS Vertical:** set the balance with DayZ\'s own vertical sensitivity, then retune Vertical or REDO your slots.\n**Calibrate Recoil:** record the gun in the WORKSHOP (LEFT once from MASTER), or set Vertical and Horizontal by hand.\nAll three at their defaults? Nothing to do.', inline: false },
+      { name: '🆓 Free version', value: 'Unchanged. Aim pulled down while you eat or drive? Set **Hip Fire Recoil** to 0 (page 13).', inline: false },
+      { name: '⬇️ Get it', value: 'Press **Download Premium** on the license panel in {license}. Questions? Ask in <#1560492140923191356>.', inline: false },
+    ],
+    gif: 'tcp-cleaner-premium.gif',
+    ping: '@everyone',
+  },
+  {
     // Price drop (owner, 2026-11-26): $8 a month / $80 a year. Every current subscriber was moved to the new
     // price in Stripe, from their next renewal, no proration. {license} links the license panel's channel.
     id: '2026-11-price-drop',
