@@ -4,13 +4,13 @@ This is the authoritative reference for T.C.P. Assistant. It describes T.C.P ver
 
 ## Overview
 
-T.C.P (Tactical Competitive Pro) is a Cronus Zen script for DayZ on PlayStation and Xbox, and works with a PlayStation or Xbox controller. It is built for competitive PvP and is tuned entirely from a menu on the Zen's OLED screen: 12 groups in T.C.P Premium (Menu 2.0), 27 pages in the free version.
+T.C.P (Tactical Competitive Pro) is a Cronus Zen script for DayZ on PlayStation and Xbox, and works with a PlayStation or Xbox controller. It is built for competitive PvP and is tuned entirely from a menu on the Zen's OLED screen: 13 groups in T.C.P Premium (Menu 2.0), 27 pages in the free version.
 
 It does four main jobs:
 
 - **Anti-recoil**: pulls the aim down (and sideways) by a fixed amount while you fire, so the gun stays on target.
 - **Aim shaping**: shapes how the right stick feels while aiming down sights (ADS Accuracy 2.0 in the free version, F.A.S.T. 2.0 in Premium).
-- **Movement and utility**: Auto Run, Automatic Aim, Follow Lean, Lean Spam, Drop Shot / Crouch Shot, Auto Movement (moonwalk) and more.
+- **Movement and utility**: Auto Run, Automatic Aim, Follow Lean, Lean Spam, Drop Shot / Crouch Shot, Auto Movement (called Moonwalk in Premium), and in Premium Drop Roll, Instant Drop and Rapid Fire.
 - **Controller tweaks**: Hair Triggers, Deadzone and (free version) Anti Deadzone.
 
 T.C.P Premium also has the **Weapon Workshop**: a recoil pull you record yourself for each of up to four guns (see Weapon Workshop (Premium)). Since the October 2026 updates Premium also runs the **Gen 8 Stable Core**, the recoil engine that delivers the recoil pull intelligently around your Workshop pull (see Gen 8 Stable Core (Premium)), which reads your thumb through **ACG**, the Adaptive Control Guardian; and your aim while aiming down sights is shaped by **F.A.S.T. 2.0** (see F.A.S.T. 2.0 (Premium)).
@@ -21,8 +21,8 @@ T.C.P cannot guarantee hits. DayZ has its own weapon sway, random recoil, server
 
 There are two ways to get T.C.P:
 
-- **Free version** on the Cronus marketplace. It has every feature except the Weapon Workshop and Premium's engines (Gen 8 with ACG, and F.A.S.T. 2.0), and no lock. It has three manual Weapon Profiles instead, and still has Hip Fire Recoil, Calibrate Recoil, Anti Deadzone and ADS Vertical, which left Premium on 28 November 2026 (see Settings that left Premium).
-- **T.C.P Premium**, the licensed version from the T.C.P Discord ($8 a month, or $80 a year with the **Yearly** button; subscribers become **Elite Supporters**). It has everything in the free version plus the Weapon Workshop, the Gen 8 Stable Core with ACG and F.A.S.T. 2.0 aim shaping (in place of the free version's ADS Accuracy and Motion Intel), and needs an unlock code from the Discord (see License and Unlock Codes).
+- **Free version** on the Cronus marketplace. It has every feature except the Weapon Workshop and Premium's engines (Gen 8 with ACG, and F.A.S.T. 2.0), Drop Roll, Instant Drop, Rapid Fire and ADS Horizontal, and no lock. It has three manual Weapon Profiles instead, and still has Hip Fire Recoil, Calibrate Recoil, Anti Deadzone and ADS Vertical, which left Premium on 28 November 2026 (see Settings that left Premium).
+- **T.C.P Premium**, the licensed version from the T.C.P Discord ($8 a month, or $80 a year with the **Yearly** button; subscribers become **Elite Supporters**). It has everything in the free version plus the Weapon Workshop, Drop Roll, Instant Drop, Rapid Fire, ADS Horizontal, the Gen 8 Stable Core with ACG and F.A.S.T. 2.0 aim shaping (in place of the free version's ADS Accuracy and Motion Intel), and needs an unlock code from the Discord (see License and Unlock Codes).
 
 Where to get each one is under Downloading the script: the free version from the **Download** button in the DayZ channel, Premium in your direct messages after you **Subscribe** (or with **Download Premium**).
 
@@ -50,11 +50,11 @@ Button names in this guide are PlayStation names. See Xbox controllers below for
 ### Menu controls
 
 - **Open or close the menu**: hold L2 and press OPTIONS.
-- **Change page**: LEFT and RIGHT on the D-pad. In **T.C.P Premium** (Menu 2.0, since 28 October 2026) LEFT and RIGHT step through **12 groups** (13 from 29 October to 28 November 2026) and the header bar names the group with its number (for example RECOIL 02/12); L1 and R1 step through the group's items, and the name row shows the item with its position (Vertical Recoil 2/4). Every setting works exactly as it did on its own page.
+- **Change page**: LEFT and RIGHT on the D-pad. In **T.C.P Premium** (Menu 2.0, since 28 October 2026) LEFT and RIGHT step through **13 groups** (since 29 November 2026) and the header bar names the group with its number (for example RECOIL 02/13); L1 and R1 step through the group's items, and the name row shows the item with its position (Vertical Recoil 2/4). Every setting works exactly as it did on its own page.
 - **Change a value**: UP and DOWN. Holding UP or DOWN repeats after a short delay.
 - **Change a value faster**: hold X while pressing UP or DOWN to move in steps of 10 (on the settings that step by 5, ADS Horizontal and Rapid Fire, it is 25 or 50).
 - **Switch something on or off**: X.
-- **Move between items on a multi-item page** (Lean Spam, Drop Shot, Auto Movement, and in Premium every group, Drop Roll and the Workshop): L1 and R1.
+- **Move between items on a multi-item page** (Lean Spam, Drop Shot, Auto Movement, and in Premium the groups with more than one item, Drop Roll and the Workshop): L1 and R1.
 - **Save and exit**: press Circle, or close the menu with L2 + OPTIONS. Settings are saved when the menu closes.
 
 ### Xbox controllers
@@ -111,7 +111,7 @@ The free version's menu has 27 pages, in this order:
 26. Motion Intel (on/off)
 27. Weapon Profiles (free version only: three manual profiles, P1 to P3, each its own Vertical and Horizontal for one gun; OFF uses Vertical and Horizontal)
 
-**T.C.P Premium** (Menu 2.0, since 28 October 2026) puts its settings in **12 groups** (13 from 29 October to 28 November 2026, when HIP FIRE left; see Settings that left Premium) instead of pages. LEFT and RIGHT move between groups, L1 and R1 between a group's items; the header bar shows the group's name and number (RECOIL 02/12) and the name row the item and its position (Vertical Recoil 2/4). The menu opens on MASTER, so LEFT once from there goes straight to the WORKSHOP, LEFT twice to MOVEMENT and LEFT three times to DROP ROLL. The groups, in RIGHT order:
+**T.C.P Premium** (Menu 2.0, since 28 October 2026) puts its settings in **13 groups** (since 29 November 2026, when INSTANT DROP joined and MOVEMENT became MOONWALK; HIP FIRE left on 28 November, see Settings that left Premium) instead of pages. LEFT and RIGHT move between groups, L1 and R1 between a group's items; the header bar shows the group's name and number (RECOIL 02/13) and the name row the item and its position (Vertical Recoil 2/4). The menu opens on MASTER, so LEFT once from there goes straight to the WORKSHOP, LEFT twice to MOONWALK, LEFT three times to INSTANT DROP and LEFT four times to DROP ROLL. The groups, in RIGHT order:
 
 1. **MASTER**: Master Controls (on/off)
 2. **RECOIL**: Anti Recoil, Vertical Recoil, Horizontal Recoil, Turn Strength
@@ -122,11 +122,12 @@ The free version's menu has 27 pages, in this order:
 7. **RAPID FIRE** (since 29 October 2026; three items: on/off, Press ms, Release ms; see Rapid Fire (Premium))
 8. **LEAN SPAM** (four items: on/off, Fire Only, Direction, Lean Time)
 9. **DROP SHOT** (seven items: on/off, Double Tap, Drop on Fire, Stand Up After, Hold Time, Cooldown, Stance)
-10. **DROP ROLL** (six items: on/off, Stand Up, Active Window, Shoulder On, Shoulder Off, LX Reversal; see Drop Roll (Premium))
-11. **MOVEMENT**: Auto Movement (six items: on/off, Stop on ADS, Do 180, Left Time, Right Time, Strafe Amount)
-12. **WORKSHOP** (seven items: Weapon, Gun, Mag, Record, Scale Y, Scale X, Clear)
+10. **DROP ROLL** (two switches: Drop Roll and Stand Up; see Drop Roll (Premium))
+11. **INSTANT DROP** (one switch; see Instant Drop (Premium))
+12. **MOONWALK**: Auto Movement's Premium name (six items: on/off, Stop on ADS, Do 180, Left Time, Right Time, Strafe Amount)
+13. **WORKSHOP** (seven items: Weapon, Gun, Mag, Record, Scale Y, Scale X, Clear)
 
-Every setting keeps its range, default and saved slot; only the way you reach it changed. Premium has no Motion Intel or Weapon Profiles page.
+Moving to Menu 2.0 changed no setting's range, default or saved value, only the way you reach it; later updates are described in each feature's own section. Premium has no Motion Intel or Weapon Profiles page.
 
 ### Defaults and ranges
 
@@ -150,15 +151,13 @@ Every setting keeps its range, default and saved slot; only the way you reach it
 | Lean Time | 80 to 600 ms | 200 |
 | Drop Hold Time | 300 to 1500 ms | 700 |
 | Drop Cooldown | 0 to 5000 ms | 1500 |
-| Drop Roll Active Window (Premium) | 100 to 500 ms | 250 |
-| Drop Roll Shoulder On / Shoulder Off (Premium) | 10 to 100 ms | 30 / 30 |
-| Drop Roll LX Reversal (Premium) | 50 to 400 ms | 195 |
+| Drop Roll and Instant Drop timings (Premium) | fixed, nothing to set | |
 | Rapid Fire Press / Release (Premium) | 20 to 200 ms | 40 / 40 |
-| Do 180 | -1 to 1000 ms (0 = off) | 0 |
-| Left Time / Right Time | 40 to 600 ms | 180 |
+| Do 180 | Premium 0 to 2000 ms, free version -1 to 1000 ms (0 = off) | 0 |
+| Left Time / Right Time | 40 to 600 ms | Premium 200, free version 180 |
 | Strafe Amount | 10 to 100 | 100 |
 
-On/off defaults: Master, Anti Recoil, ADS Accuracy, Auto Run, Automatic Aim, Follow Lean, Drop Shot, Stand Up After, Auto Movement and Stop on ADS are on. Lean Spam, Double Tap, Drop on Fire, Hair Triggers and Motion Intel are off. Drop Roll and Rapid Fire (Premium) are off. Precision, Response, Easing and Steady Hold are the free version's; in Premium those pages are the F.A.S.T. 2.0 settings, 50 each, and the ADS Accuracy page is F.A.S.T. (on). Lean Spam's Fire Only is on and its Direction is BOTH. Drop Shot's Stance is PRONE. Drop Shot is on, but with Double Tap and Drop on Fire both off it does nothing until you switch one of them on.
+On/off defaults: Master, Anti Recoil, ADS Accuracy, Auto Run, Automatic Aim, Follow Lean, Drop Shot, Stand Up After, Auto Movement and Stop on ADS are on. Lean Spam, Double Tap, Drop on Fire, Hair Triggers and Motion Intel are off. Drop Roll, Instant Drop and Rapid Fire (Premium) are off. Precision, Response, Easing and Steady Hold are the free version's; in Premium those pages are the F.A.S.T. 2.0 settings, 50 each, and the ADS Accuracy page is F.A.S.T. (on). Lean Spam's Fire Only is on and its Direction is BOTH. Drop Shot's Stance is PRONE. Drop Shot is on, but with Double Tap and Drop on Fire both off it does nothing until you switch one of them on.
 
 ## Anti-Recoil
 
@@ -232,7 +231,7 @@ The Weapon Workshop is part of **T.C.P Premium**, the licensed script from the T
 - **Four slots**, W1 to W4. Any gun can go in any slot.
 - Each slot holds **one steady pull** (a Vertical and a Horizontal value) for one gun. It is not a recoil pattern: DayZ gives every shot of a magazine the same expected kick, so one steady pull is what a gun needs.
 - **Weapon OFF** (the default): T.C.P fires your Vertical and Horizontal Recoil exactly as before.
-- Where it is: the last group, **WORKSHOP** (12/12 since 28 November 2026, 13/13 before that). Open the menu with L2 + OPTIONS (LT + Menu) and press LEFT once.
+- Where it is: the last group, **WORKSHOP** (13/13 since 29 November 2026). Open the menu with L2 + OPTIONS (LT + Menu) and press LEFT once.
 - **Premium only.** T.C.P Premium is the licensed version from the Discord: $8 a month or $80 a year, unlocked with a code from the license channel (see License and Unlock Codes). Subscribing gives you the Elite Supporter role and sends you the script in your DMs. The free marketplace version has 26 pages and no Workshop, so if you cannot find the Workshop page, check that you loaded the licensed script from the Discord, not the marketplace one, and that it is the latest copy: press **Download Premium** on the license panel (licensed downloads from before the Workshop do not have it).
 - You can use it with a PlayStation or an Xbox controller; it works the same on both. Button names here are PlayStation first, Xbox in brackets.
 
@@ -240,7 +239,7 @@ The Weapon Workshop is part of **T.C.P Premium**, the licensed script from the T
 
 Before you start: Master and Anti-Recoil on, your normal in-game sensitivity and attachments, and a wall with a small mark to aim at.
 
-1. **Open the Workshop**: L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 12/12. L1/R1 (LB/RB) moves between its seven items.
+1. **Open the Workshop**: L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 13/13. L1/R1 (LB/RB) moves between its seven items.
 2. **Weapon** (1/7): UP/DOWN to pick a slot, W1 to W4. The other six items appear once a slot is picked.
 3. **Gun** (2/7): pick the gun you are holding. T.C.P uses it, with Mag, to know how long your magazine fires. The gun list: M4-A1, M16-A2, KA-M, KA-74, KAS-74U, KA-101, LAR, AUR AX, VIKHR, SVAL, VSS, BIZON, SG5-K, USG-45, LE-MAS, and OTHER for a gun that is not listed. The slots start out as W1 M4-A1, W2 KA-M, W3 LAR and W4 VIKHR. Changing the Gun sets Mag to that gun's standard magazine.
 4. **Mag** (3/7): set the number of rounds in the magazine you will fire, 5 to 100 (UP/DOWN; hold X (A) to move 10 at a time). It starts at the gun's standard magazine: 30 for most guns, 20 for the LAR, SVAL and VSS, 64 for the BIZON, and 25 for the USG-45, LE-MAS and OTHER. The page shows the rounds and how long that magazine fires, for example 30 RND 2.0S. Set it to your real magazine, for example Mag 60 for a 60-round M4 magazine or Mag 20 for a 20-round KA-M magazine: T.C.P measures each spray over that time. At the standard magazine nothing changes.
@@ -489,21 +488,33 @@ Crouch Shot assumes a quick Circle tap crouches in your DayZ setup.
 
 ### Drop Roll (Premium)
 
-Drop Roll is one chained move: **double-press L1** to drop prone and roll left, **double-press R1** to drop prone and roll right. Since 28 October 2026 it runs the move the way the instant drop roll really works: one short window (the **Active Window**, a quarter of a second by default) in which Circle and L2 are held, the roll's shoulder button is tapped fast (**Shoulder On** / **Shoulder Off**, 30 ms each by default) and the left stick is pushed hard to the roll's side, then hard the other way (the **LX Reversal**, at 195 ms by default), all at once. When the window ends everything is released and your controls are back; there is a short cooldown (0.3 seconds) before the next one. With **Stand Up** on, it holds Circle again after the roll to get you back on your feet.
+Drop Roll is one chained move: **double-press L1** to drop prone and roll left, **double-press R1** to drop prone and roll right. It runs in one quarter-second window in which Circle and L2 are held, the roll's shoulder button is tapped fast and the left stick is pushed hard to the roll's side, then hard the other way, all at once. When the window ends everything is released and your controls are back. With **Stand Up** on, it holds Circle again after the roll to get you back on your feet.
 
-- **Switch it on**: it is off by default. Open the menu and go to the **DROP ROLL** group (LEFT three times from MASTER: WORKSHOP, MOVEMENT, DROP ROLL): press X for ON. L1/R1 move between its six items: **Drop Roll** (on/off), **Stand Up** (on/off, default off), **Active Window ms** (100 to 500, default 250), **Shoulder On ms** (10 to 100, default 30), **Shoulder Off ms** (10 to 100, default 30) and **LX Reversal ms** (50 to 400, default 195). Up/Down change the values (hold X for steps of 10); they are saved when you close the menu, and a factory reset puts the defaults back.
-- **Dial it in**: the timings depend on your frame rate and setup. If the roll does not come every time, try one timing at a time: the Active Window 230 to 270 first, then the LX Reversal 170 to 220, then the shoulder taps 25 to 40. Change one, close the menu, test 10 rolls, then the next.
+- **Switch it on**: it is off by default. Open the menu and go to the **DROP ROLL** group (LEFT four times from MASTER: WORKSHOP, MOONWALK, INSTANT DROP, DROP ROLL): press X for ON. L1/R1 move between its two switches: **Drop Roll** (on/off) and **Stand Up** (on/off, default off). They are saved when you close the menu.
+- **Nothing to dial in**: since 29 November 2026 the timings are locked to the ones dialed in on the hardware (a 255 ms window, 15 ms shoulder taps, the stick reversed at 175 ms). The Active Window, Shoulder On, Shoulder Off and LX Reversal settings are gone, and any you had saved are replaced.
+- **One of the two**: Drop Roll and Instant Drop both use the double L1, so only one can be on. Switching one ON switches the other OFF.
 - **Single taps are untouched**: one press of L1 or R1 reaches the game straight away as a normal lean. Only a second press of the same button within about a quarter of a second starts Drop Roll, and that second press never reaches the game. Pressing L1 and R1 together never counts, and a shoulder button held while you switch Master on never counts as a first press.
 - **One at a time**: extra presses during a Drop Roll are ignored, a triple tap rolls once, and there is a short cooldown (0.3 seconds) after each one.
 - **Safe**: it never touches the right stick, so your aim and anti-recoil are exactly as before. During the window it owns Circle, L2, the two shoulder buttons and the left stick; the moment it ends they are yours again, and nothing is ever left held down. Opening the menu or switching Master off stops it at once. It does not start while the Workshop recorder is armed or while Drop Shot is holding Circle.
-- **Upgrading**: the old Roll Delay, Roll Time, Tap Speed, Style and Flick Time settings are gone from the page (the new window replaces that whole sequence); your on/off and Stand Up choices are kept, and the four timings start at their defaults.
+- **Upgrading**: your Drop Roll and Stand Up switches are kept.
+
+### Instant Drop (Premium)
+
+Instant Drop (T.C.P Premium, since 29 November 2026, off by default): **double-press L1** and you go prone at once, then get back on your feet. The script runs the whole button sequence for you: it starts a throw, cancels it into the drop with Circle and L2, pulls the left stick back, lets everything go and stands you up again after a short pause. Use it with a gun in your hands.
+
+- **Switch it on**: open the menu and go to the **INSTANT DROP** group (LEFT three times from MASTER: WORKSHOP, MOONWALK, INSTANT DROP): press X for ON. That one switch is the whole page; the timings are fixed.
+- **One of the two**: Instant Drop and Drop Roll both use the double L1, so switching one ON switches the other OFF.
+- **Single taps are untouched**: one press of L1 reaches the game straight away. Only a second press within about a quarter of a second starts it, and that press never reaches the game. It does not start while you aim (L2) or hold R1, while the Workshop recorder is armed or while Drop Shot is holding Circle.
+- **Staying down**: press Circle in the short pause after the drop and it does not stand you up. To stay prone after every drop, use Drop Shot instead.
+- **If it does not stand you all the way up**: raise Drop Shot's Hold Time, which is also how long Circle is held to stand up.
+- **Safe**: it never touches the right stick, so your aim and anti-recoil are exactly as before. Auto Run and Moonwalk wait while it runs and carry on after it. Opening the menu or switching Master off stops it at once, and nothing is left held down.
 
 ### Auto Movement (moonwalk)
 
-Auto Movement runs you forward while strafing left and right in a rhythm. Hold **D-pad Down** briefly to start or stop it.
+Auto Movement runs you forward while strafing left and right in a rhythm. Hold **D-pad Down** briefly to start or stop it. In **T.C.P Premium** it is called **Moonwalk** since 29 November 2026 (the MOONWALK group, LEFT twice from MASTER); the free version keeps the name Auto Movement.
 
-- **Do 180**: before strafing starts, spins your view about 180 degrees by holding the right stick for this many milliseconds. 0 is off. The right value depends on your look sensitivity; start around 200 to 300 and adjust until the turn lands on 180.
-- **Left Time / Right Time** (default 180 ms each): how long each strafe lasts. Set them unevenly if the game needs it.
+- **Do 180**: before strafing starts, spins your view about 180 degrees to the left by holding the right stick for this many milliseconds. 0 is off. The right value depends on your look sensitivity, so raise it if the turn stops short and lower it if it spins too far. In **Premium** (since 29 November 2026) only the right stick moves during the turn: you stand still, look left, and the moonwalk starts when the turn ends. Its range there is 0 to 2000 ms, in steps of 10 (100 with X held); start around 500. In the free version it goes to 1000; start around 200 to 300.
+- **Left Time / Right Time** (default 200 ms each in Premium since 29 November 2026, 180 in the free version; values you saved are kept): how long each strafe lasts. Set them unevenly if the game needs it.
 - **Strafe Amount** (default 100): how far sideways the stick goes. This decides whether DayZ holds the moonwalk animation; try around 55 to 60 if it keeps dropping out.
 - **Stop on ADS** (default on): stops when you aim. Pulling the left stick back also stops it.
 
@@ -521,7 +532,7 @@ Anti Deadzone is in the **free version** only (it left T.C.P Premium on 28 Novem
 
 ### Settings that left Premium
 
-On 28 November 2026 five settings were taken out of **T.C.P Premium**, to make the menu simpler and stop them causing problems. Each is now fixed at its neutral value, whatever was saved on the Zen before, and the menu has 12 groups:
+On 28 November 2026 five settings were taken out of **T.C.P Premium**, to make the menu simpler and stop them causing problems. Each is now fixed at its neutral value, whatever was saved on the Zen before, and the HIP FIRE group is gone:
 
 - **Hip Fire Recoil**: in DayZ a held gun does not fire on R2 alone, so it only pulled the aim down while eating or driving. Now R2 without L2 never moves the aim.
 - **Hip Fire Speed** (and the HIP FIRE group): use DayZ's own sensitivity for your look speed.

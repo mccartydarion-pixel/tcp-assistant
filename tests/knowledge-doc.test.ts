@@ -165,9 +165,18 @@ describe('Drop Shot', () => {
   it('documents Drop Roll as a Premium switch, off by default', () => {
     expect(content('Drop Roll (Premium)')).toContain('double-press L1');
     expect(content('Drop Roll (Premium)')).toContain('it is off by default');
-    expect(content('Drop Roll (Premium)')).toContain('go to the **DROP ROLL** group (LEFT three times from MASTER');
-    expect(content('Menu Pages')).toContain('10. **DROP ROLL** (six items: on/off, Stand Up, Active Window, Shoulder On, Shoulder Off, LX Reversal');
-    expect(content('Defaults and ranges')).toContain('Drop Roll and Rapid Fire (Premium) are off.');
+    expect(content('Drop Roll (Premium)')).toContain('go to the **DROP ROLL** group (LEFT four times from MASTER');
+    expect(content('Menu Pages')).toContain('10. **DROP ROLL** (two switches: Drop Roll and Stand Up');
+    expect(content('Defaults and ranges')).toContain('Drop Roll, Instant Drop and Rapid Fire (Premium) are off.');
+  });
+
+  it('documents Instant Drop, one switch, one at a time with Drop Roll', () => {
+    expect(content('Instant Drop (Premium)')).toContain('off by default');
+    expect(content('Instant Drop (Premium)')).toContain('**INSTANT DROP** group (LEFT three times from MASTER');
+    expect(content('Instant Drop (Premium)')).toContain('switching one ON switches the other OFF');
+    expect(content('Menu Pages')).toContain('11. **INSTANT DROP** (one switch');
+    expect(content('Menu Pages')).toContain('12. **MOONWALK**');
+    expect(content('Auto Movement (moonwalk)')).toContain('only the right stick moves during the turn');
   });
 
   it('lists Double Tap on the menu page and with the defaults', () => {

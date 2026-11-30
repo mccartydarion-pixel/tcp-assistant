@@ -35,7 +35,7 @@ export const BUG_AREAS = [
   'ADS Accuracy',
   'Drop / Crouch Shot',
   'Lean Spam',
-  'Auto Movement',
+  'Auto Movement / Moonwalk',
   'Auto Run / Aim / Follow Lean',
   'Menu / OLED screen',
   'License / unlock',

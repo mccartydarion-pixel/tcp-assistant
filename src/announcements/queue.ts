@@ -9,6 +9,27 @@ import type { QueuedAnnouncement } from './announcementQueue.js';
  */
 export const ANNOUNCEMENT_QUEUE: QueuedAnnouncement[] = [
   {
+    // Instant Drop, Drop Roll's locked timings, Moonwalk (Premium, 2026-11-29). {license} links the license panel's channel.
+    id: '2026-11-instant-drop',
+    date: '2026-11-29',
+    ready: true,
+    title: '⚡ PREMIUM UPDATE: INSTANT DROP IS HERE',
+    description:
+      'Double-tap. Gone. 🔥\n\n' +
+      '⚡ **NEW: INSTANT DROP.** Double-press **L1** and you hit the deck at once, then get back on your feet, all by itself. It is one switch: no timings, no tuning, tested in game.\n\n' +
+      '🌀 **DROP ROLL, LOCKED IN.** The timings are dialed in on the hardware and built in. The sliders are gone. Turn it **ON**, double-press L1 to roll left or R1 to roll right. **Stand Up** is still your choice.\n\n' +
+      '🌙 **AUTO MOVEMENT IS NOW MOONWALK.** New rhythm: **200 / 200 / 100**. And **Do 180** is fixed: you stand still, only the right stick looks left, and the moonwalk starts when the turn is done.\n\n' +
+      '🎯 **WHAT STAYED THE SAME:** the **Gen 8** recoil engine, **ACG**, **F.A.S.T. 2.0**, the **Weapon Workshop**, **Rapid Fire** and every recording you made.',
+    fields: [
+      { name: '🛠️ Switch it on', value: 'Open the menu and press LEFT from MASTER: **WORKSHOP**, **MOONWALK**, **INSTANT DROP**, **DROP ROLL**. **X** for ON. Instant Drop is OFF until you switch it on. Both moves use the double L1, so turning one ON turns the other OFF.', inline: false },
+      { name: '🌙 Moonwalk', value: 'Hold **D-pad Down**. Already saved your own times? They are kept: set Left and Right Time to **200** for the new rhythm. Do 180 is a time, so set it for your sensitivity: start at 500, raise it if you stop short, lower it if you spin too far.', inline: false },
+      { name: '🆓 Free version', value: 'Unchanged.', inline: false },
+      { name: '⬇️ Get it', value: 'Press **Download Premium** on the license panel in {license}. Questions? Ask in <#1560492140923191356>.', inline: false },
+    ],
+    gif: 'tcp-instant-drop.gif',
+    ping: '@everyone',
+  },
+  {
     // The feature cuts (Premium, 2026-11-28): Hip Fire Recoil, Hip Fire Speed, Calibrate Recoil, Anti Deadzone and ADS
     // Vertical left Premium; 12 groups. {license} links the license panel's channel.
     id: '2026-11-cleaner-premium',

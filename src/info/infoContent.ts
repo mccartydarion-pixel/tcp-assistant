@@ -48,7 +48,8 @@ function overview(links: InfoLinks): InfoSection[] {
         },
         { name: '⬇️ Drop Shot & Crouch Shot', value: 'Go prone (or crouch) the moment you aim and fire, then stand back up. Off until you switch it on.' },
         { name: '↔️ Follow Lean & Lean Spam', value: 'Lean with the left stick while aiming, or rock left and right in a fight so your head is harder to hit.' },
-        { name: '🏃 Auto Run & Auto Movement', value: 'Auto Run holds sprint for you. Auto Movement (moonwalk) runs forward while strafing in a rhythm, with an optional 180 turn.' },
+        { name: '🏃 Auto Run & Auto Movement', value: 'Auto Run holds sprint for you. Auto Movement (called Moonwalk in Premium) runs forward while strafing in a rhythm, with an optional 180 turn.' },
+        { name: '⚡ Instant Drop & Drop Roll · Premium', value: 'Double-press L1 to go prone at once and get back up, or double-press L1 / R1 to drop and roll. Each is one switch, with nothing to dial in.' },
         { name: '🎮 Controller tweaks', value: 'Automatic Aim, Hair Triggers, Deadzone and (free version) Anti Deadzone.' },
         {
           name: '🔫 Weapon Workshop · Premium',
