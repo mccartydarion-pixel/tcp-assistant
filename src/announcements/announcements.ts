@@ -12,6 +12,7 @@ import { ANNOUNCEMENT_QUEUE } from './queue.js';
 import { pickerChannelOf } from '../communities/communities.js';
 import type { QueuedAnnouncement } from './announcementQueue.js';
 import { eliteRole } from '../premium/premium.js';
+import { resetChannelOf } from '../premium/resetChannel.js';
 
 // Posts the code-written announcements (queue.ts) on start, and the owner's /tcp announcements command.
 
@@ -26,12 +27,13 @@ let running: Promise<unknown> = Promise.resolve();
  * The queue with its channel placeholders filled in at posting time: {communities} becomes a link to the
  * community picker channel (found by name, so a rename never breaks it), or plain words when there is none.
  */
-export function withChannelLinks(queue: readonly QueuedAnnouncement[], links: { communities: string | null; license?: string | null }): QueuedAnnouncement[] {
-  // {license} is the license panel's channel (LICENSE_CHANNEL_ID).
+export function withChannelLinks(queue: readonly QueuedAnnouncement[], links: { communities: string | null; license?: string | null; reset?: string | null }): QueuedAnnouncement[] {
+  // {license} is the license panel's channel (LICENSE_CHANNEL_ID), {reset} the reset-code channel (resetChannel.ts).
   const fill = (text: string) =>
     text
       .replace(/\{communities\}/g, links.communities ? `<#${links.communities}>` : 'the communities channel')
-      .replace(/\{license\}/g, links.license ? `<#${links.license}>` : 'the license panel');
+      .replace(/\{license\}/g, links.license ? `<#${links.license}>` : 'the license panel')
+      .replace(/\{reset\}/g, links.reset ? `<#${links.reset}>` : 'the reset-code channel');
   return queue.map((entry) => ({
     ...entry,
     description: fill(entry.description),
@@ -43,6 +45,7 @@ function linkedQueue(client: Client): QueuedAnnouncement[] {
   return withChannelLinks(ANNOUNCEMENT_QUEUE, {
     communities: pickerChannelOf(client.guilds.cache.get(env.DISCORD_GUILD_ID))?.id ?? null,
     license: env.LICENSE_CHANNEL_ID ?? null,
+    reset: resetChannelOf(client.guilds.cache.get(env.DISCORD_GUILD_ID))?.id ?? null,
   });
 }
 

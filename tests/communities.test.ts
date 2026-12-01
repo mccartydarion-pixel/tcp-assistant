@@ -71,5 +71,8 @@ describe('the license panel link', () => {
     const entry = { id: 'y', date: '2026-11-16', ready: true, title: 'T', description: 'Press Generate in {license}.' };
     expect(withChannelLinks([entry], { communities: null, license: '222222222222222222' })[0]!.description).toBe('Press Generate in <#222222222222222222>.');
     expect(withChannelLinks([entry], { communities: null })[0]!.description).toBe('Press Generate in the license panel.');
+    const reset = { ...entry, description: 'Press it in {reset}.' };
+    expect(withChannelLinks([reset], { communities: null, reset: '333333333333333333' })[0]!.description).toBe('Press it in <#333333333333333333>.');
+    expect(withChannelLinks([reset], { communities: null })[0]!.description).toBe('Press it in the reset-code channel.');
   });
 });

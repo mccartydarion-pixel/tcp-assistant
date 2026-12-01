@@ -309,6 +309,52 @@ export async function paidResetRefusal(userId: string, now = Date.now()): Promis
   return null;
 }
 
+/** What decides whether a member may open a reset checkout. */
+export interface ResetStanding {
+  isOwner: boolean;
+  isElite: boolean;
+  roleName: string;
+  daysLeft: number;
+  /** Different Zens in the sharing window. */
+  zens: number;
+  /** Codes made inside the daily window, and how many it allows. */
+  issuedToday: number;
+  maxPerDay: number;
+}
+
+/**
+ * Why a reset would be no use to this member, or null when it would be: the reset-code channel's button is always
+ * there, so nobody may pay for a reset that cannot help them (no code to make, or a free one still left today).
+ */
+export function resetUselessReason(standing: ResetStanding, licenceChannelId?: string): string | null {
+  if (standing.isOwner) return null;
+  const panel = `the license panel${licenceChannelId ? ` in <#${licenceChannelId}>` : ''}`;
+  if (!standing.isElite) return `Unlock codes are for **${standing.roleName}s** (T.C.P Premium members), so a reset would not help you yet. Press **Subscribe** on ${panel} to join. You have not been charged.`;
+  if (standing.daysLeft <= 0) return `Your T.C.P Premium days have run out, so a reset would not get you a code. Press **Subscribe** on ${panel} to renew. You have not been charged.`;
+  if (standing.zens >= SHARING_ALERT_ZENS) return sharingBlockText();
+  const left = standing.maxPerDay - standing.issuedToday;
+  if (left > 0) return `You do not need a reset: you can still make ${left === 1 ? 'a code' : `${left} codes`} today, **free**. Press **Generate**. You have not been charged.`;
+  return null;
+}
+
+/** Asked before any reset checkout opens: why this member may not buy one now, or null when they can. */
+export async function resetCheckoutRefusal(client: Client, userId: string, now = Date.now()): Promise<string | null> {
+  if (!store) return 'License records are not available right now. Try again in a minute.';
+  const useless = resetUselessReason(
+    {
+      isOwner: Boolean(env.OWNER_USER_ID) && userId === env.OWNER_USER_ID,
+      isElite: await isEliteMember(client, userId),
+      roleName: eliteRoleName(client),
+      daysLeft: daysLeft(await store.getExpiry(userId), now),
+      zens: await zensThisWeek(store, userId, now),
+      issuedToday: await store.countCodesSince(userId, await dailySince(store, userId, now)),
+      maxPerDay: env.LICENSE_MAX_CODES,
+    },
+    env.LICENSE_CHANNEL_ID,
+  );
+  return useless ?? paidResetRefusal(userId, now);
+}
+
 function sharingBlockText(): string {
   return `You have made codes for ${SHARING_ALERT_ZENS} different Zens in the last 7 days, so new codes and paid resets are paused to protect T.C.P from code sharing. Your existing codes keep working. If you really need another one, open a support ticket and the team will help.`;
 }

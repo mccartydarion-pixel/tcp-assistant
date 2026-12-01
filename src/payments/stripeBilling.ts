@@ -21,7 +21,7 @@ const PREFIX = 'tcp-pay:';
 const SUBSCRIBE_ID = `${PREFIX}subscribe`;
 const SUBSCRIBE_YEARLY_ID = `${PREFIX}subscribe-yearly`;
 const MANAGE_ID = `${PREFIX}manage`;
-const RESET_ID = `${PREFIX}reset`;
+export const RESET_ID = `${PREFIX}reset`;
 /** The Checkout metadata that marks a paid license reset. */
 export const RESET_KIND = 'license-reset';
 
@@ -35,7 +35,7 @@ export interface PaymentHooks {
   onEnded?: (discordUserId: string) => Promise<void>;
   /** A paid license reset went through: reset the member's daily code limit (licensePanel.ts). */
   onResetPaid?: (discordUserId: string) => Promise<void>;
-  /** Why a member may not buy a reset now (the weekly cap, code sharing), or null; asked before any checkout opens. */
+  /** Why a member may not buy a reset now (no use to them, the weekly cap, code sharing), or null; asked before any checkout opens. */
   canPayReset?: (discordUserId: string) => Promise<string | null>;
 }
 
@@ -253,8 +253,9 @@ export async function subscriptionSummary(discordUserId: string): Promise<string
   }
 }
 
-function returnUrl(): string {
-  return `https://discord.com/channels/${env.DISCORD_GUILD_ID}${env.LICENSE_CHANNEL_ID ? `/${env.LICENSE_CHANNEL_ID}` : ''}`;
+/** Where Stripe's page sends a member back to: the given channel, else the license panel's. */
+function returnUrl(channelId: string | null | undefined = env.LICENSE_CHANNEL_ID): string {
+  return `https://discord.com/channels/${env.DISCORD_GUILD_ID}${channelId ? `/${channelId}` : ''}`;
 }
 
 /** "$2.99": what a paid license reset costs. */
@@ -266,6 +267,15 @@ export function resetPriceText(): string {
 export function resetButton(): ButtonBuilder | null {
   if (!paymentsEnabled()) return null;
   return new ButtonBuilder().setCustomId(RESET_ID).setLabel(`Reset now · ${resetPriceText()}`).setEmoji('🔄').setStyle(ButtonStyle.Primary);
+}
+
+/** Wide blank letters Discord keeps on both sides of a label: the only way to make a button bigger. */
+const WIDE = '\u2800'.repeat(6);
+
+/** The reset-code channel's big red button: the same reset, dressed to be found. Null while payments are off. */
+export function bigResetButton(): ButtonBuilder | null {
+  if (!paymentsEnabled()) return null;
+  return new ButtonBuilder().setCustomId(RESET_ID).setLabel(`${WIDE}🔄 RESET MY CODE · ${resetPriceText()}${WIDE}`).setStyle(ButtonStyle.Danger);
 }
 
 function linkRow(label: string, url: string) {
@@ -305,8 +315,9 @@ export async function handlePaymentInteraction(interaction: Interaction): Promis
       client_reference_id: userId,
       metadata: { discord_user_id: userId, kind: RESET_KIND },
       payment_intent_data: { metadata: { discord_user_id: userId, kind: RESET_KIND } },
-      success_url: returnUrl(),
-      cancel_url: returnUrl(),
+      // Back to where they pressed it (the reset-code channel has Generate too).
+      success_url: returnUrl(interaction.guildId ? interaction.channelId : undefined),
+      cancel_url: returnUrl(interaction.guildId ? interaction.channelId : undefined),
       ...(record?.customerId ? { customer: record.customerId } : {}),
     });
     if (!session.url) throw new Error('Stripe returned a checkout session without a URL');
@@ -318,7 +329,7 @@ export async function handlePaymentInteraction(interaction: Interaction): Promis
           description: [
             `**${resetPriceText()}**, one payment, nothing recurring.`,
             '',
-            'As soon as it goes through, your daily code limit resets by itself and you get a DM. Then press **Generate** on the license panel for your new code.',
+            'As soon as it goes through, your daily code limit resets by itself and you get a DM. Then press **Generate** for your new code.',
             '',
             'This payment link is made for your Discord account, so do not share it. It expires in 24 hours.',
           ].join('\n'),

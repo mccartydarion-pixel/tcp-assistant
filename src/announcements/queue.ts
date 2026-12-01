@@ -9,6 +9,24 @@ import type { QueuedAnnouncement } from './announcementQueue.js';
  */
 export const ANNOUNCEMENT_QUEUE: QueuedAnnouncement[] = [
   {
+    // The reset-code channel (2026-12-01): the paid reset as one big red button. {reset} links the channel, which
+    // only Elite Supporters see, so only they are pinged (the owner's choice).
+    id: '2026-12-reset-code',
+    date: '2026-12-01',
+    ready: false,
+    title: '🔴 NEW: THE BIG RED RESET BUTTON',
+    description:
+      'Hit your daily code limit? Stop scrolling. **Smash the button.** 💥\n\n' +
+      '🔄 **ONE CHANNEL, ONE BUTTON.** {reset} has one job: press **RESET MY CODE** and your daily limit is gone.\n\n' +
+      '💳 **$2.99, ONCE.** A Stripe checkout made for your Discord account. Nothing recurring.\n\n' +
+      '⚡ **RESET AUTOMATICALLY.** Once the payment goes through, your limit resets by itself and the bot DMs you. **Generate** sits right under the button.\n\n' +
+      "🛡️ **YOU CAN'T PAY FOR NOTHING.** Still have a free code today? The bot tells you and charges you nothing.\n\n" +
+      '🆓 Not in a hurry? The limit still resets by itself a day after your last code, free.',
+    fields: [{ name: '🚀 Where', value: 'Elite Supporters: it is in your channel list now, next to the license panel: {reset}.', inline: false }],
+    gif: 'tcp-reset-channel.gif',
+    ping: 'elite',
+  },
+  {
     // Instant Drop, Drop Roll's locked timings, Moonwalk (Premium, 2026-11-29). {license} links the license panel's channel.
     id: '2026-11-instant-drop',
     date: '2026-11-29',

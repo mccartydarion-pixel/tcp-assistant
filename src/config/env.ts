@@ -52,6 +52,9 @@ const envSchema = z.object({
   // The Elite Supporters' own panel (their plan, renew, change plan, download, codes). When unset, the bot uses a
   // text channel with "elite" and "hub" in its name, and creates "💎・elite-hub" (Elite role only) if there is none.
   ELITE_HUB_CHANNEL_ID: z.string().optional(),
+  // The big reset button's channel (a paid reset of the daily code limit). When unset, the bot uses a text channel
+  // named "reset code", and creates "🔄・reset-code" (Elite role only) beside the license panel if there is none.
+  RESET_CHANNEL_ID: z.string().optional(),
   // 'false' turns the feature off; anything else (or unset) leaves it on.
   LICENSE_REMINDERS: z.string().default('true'),
   WELCOME_GREET: z.string().default('true'),

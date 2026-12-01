@@ -68,7 +68,7 @@ export function eliteHubRows(): ActionRowBuilder<ButtonBuilder>[] {
   return rows.filter((row) => row.length > 0).map((row) => new ActionRowBuilder<ButtonBuilder>().addComponents(...row));
 }
 
-/** Who can see the hub: the Elite role and the owner read it; nobody but the bot posts in it. */
+/** Who can see the hub (and the reset-code channel): the Elite role and the owner read it; nobody but the bot posts in it. */
 export function eliteHubPermissions(guild: Guild, roleId: string, botId: string, ownerId?: string): OverwriteResolvable[] {
   const read = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory];
   // Each entry says whether it is a role or a member: discord.js cannot tell from a bare ID unless that member
