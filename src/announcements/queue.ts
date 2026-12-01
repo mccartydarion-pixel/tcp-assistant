@@ -13,7 +13,7 @@ export const ANNOUNCEMENT_QUEUE: QueuedAnnouncement[] = [
     // only Elite Supporters see, so only they are pinged (the owner's choice).
     id: '2026-12-reset-code',
     date: '2026-12-01',
-    ready: false,
+    ready: true,
     title: '🔴 NEW: THE BIG RED RESET BUTTON',
     description:
       'Hit your daily code limit? Stop scrolling. **Smash the button.** 💥\n\n' +
