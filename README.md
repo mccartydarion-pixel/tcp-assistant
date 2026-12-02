@@ -161,12 +161,12 @@ The bot needs View Channel, Send Messages, Embed Links and Attach Files in the a
 
 With `SETTINGS_CHANNEL_ID` set, the bot posts a **Share my settings** panel in that channel. Pressing it starts a short private wizard:
 
-1. Pick a playstyle and a weapon from two dropdowns.
-2. Fill in the anti-recoil form: setup name, Vertical, Horizontal, Turn Strength and the DayZ in-game aiming sensitivity (required, because values only carry over between players with similar in-game sensitivity).
-3. Optionally fill in the ADS form: ADS Sens, Precision, Easing, Fire Sens and notes.
-4. Check the preview, edit any part, then post.
+1. Pick the version (**Premium** or **Free**: their menus differ), a playstyle and a weapon.
+2. Name the setup and give the DayZ in-game aiming sensitivity (required, because values only carry over between players with similar in-game sensitivity), plus optional notes.
+3. Every setting of that version starts at its factory default. A button per menu group (two for Drop Shot and Moonwalk / Auto Movement) opens its form: a number box per value, an ON/OFF or word pick per switch. Groups with a change turn blue; **Back to defaults** starts over.
+4. Check the preview, then post.
 
-Every value is checked against the range the script accepts (`SETTING_FIELDS` in `src/settings/settingsPanel.ts`); a mistake reopens the form with what was typed. The posted card shows the values in rows of three under ANTI-RECOIL and ADS ACCURACY headings, with the playstyle and weapon as tags. Its **How to apply** button tells anyone which menu page each value goes on; the page numbers in `SETTING_FIELDS` must match the script's menu. Each member can share once every 10 minutes, and a form left unfinished expires after 20 minutes. The bot moves its panel back to the bottom of the channel after each post. It needs View Channel, Send Messages, Embed Links and Read Message History there.
+The settings, their defaults, ranges and steps are in `src/settings/settingsCatalogue.ts`: Premium as its 13 Menu 2.0 groups, the free version as its 27 pages. They must match the script's menu and `factory_reset_settings()`; update the catalogue when a setting is added, cut or moved. Drop Roll and Instant Drop can't both be ON (switching one on switches the other off, as on the Zen). The posted card shows **every** setting, one field per group in the Zen's order, with ✦ on the values changed from the default. Its **How to apply** button lists only the changed values with their group and item (Premium: `2 RECOIL · 2/4`) or page (Free: `Page 8 · 5/7`), and points to the factory reset for the rest; cards posted before this layout (a field per value) still get their guide, with today's locations. `/tcp settings-template version:Premium|Free [notes]` (owner only) posts a **Template** card with every setting at its factory default; its How to apply lists where every setting is. Each member can share once every 10 minutes (the owner any time), and a form left unfinished expires after 30 minutes. The bot moves its panel back to the bottom of the channel after each post. It needs View Channel, Send Messages, Embed Links and Read Message History there.
 
 ## My licence and expiry reminders
 
@@ -396,7 +396,7 @@ These commands require owner/admin permissions and should be restricted in Disco
 - `/tcp reload-docs`
 - `/tcp status`
 - `/tcp announcements` (owner only: the queued announcements and their status; see Queued announcements)
-- `/tcp stats`, `/tcp audit`, `/tcp hours` (owner only; see above)
+- `/tcp stats`, `/tcp audit`, `/tcp hours`, `/tcp settings-template` (owner only; see above)
 - `/tcp teach`, `/tcp taught`, `/tcp forget` (the team)
 - `/tcp tune` (everyone: Fix my aim)
 - `/tcp tictactoe` (everyone: Tic Tac Toe against T.C.P, or `opponent:@member` to challenge a member)

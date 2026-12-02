@@ -3,11 +3,13 @@ import {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
+  LabelBuilder,
   ModalBuilder,
   StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
   type APIEmbedField,
+  type ChatInputCommandInteraction,
   type Client,
   type Interaction,
 } from 'discord.js';
@@ -15,68 +17,55 @@ import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { ensurePanel, fetchSendableChannel, repostPanel } from '../bot/panels.js';
 import { finalNotice, notice, tcpEmbed } from '../bot/embeds.js';
+import { isOwnerId } from '../bot/staff.js';
+import {
+  VERSIONS,
+  changedKeys,
+  defaultValues,
+  displayValue,
+  editParts,
+  applyGroupForm,
+  groupsOf,
+  locationOf,
+  parseValue,
+  settingsOf,
+  type GroupPart,
+  type SettingDef,
+  type SettingValue,
+  type Version,
+} from './settingsCatalogue.js';
+
+export { VERSIONS, type Version } from './settingsCatalogue.js';
 
 // Settings sharing, as a short wizard in one private message that updates as the member goes:
-//   1. version (Premium or Free), playstyle and weapon (dropdowns)   2. recoil form   3. optional ADS form
-//   (the version's own ADS pages)   then optional Fire Sens and notes, a preview and Post.
-// The posted card is a stat sheet with a "How to apply" button that tells anyone which menu page each
-// value goes on. Values are checked against the script's own ranges.
+//   1. version (Premium or Free), playstyle and weapon   2. the setup's name, DayZ sensitivity and notes
+//   3. every setting of that version, starting at the factory defaults: a button per menu group opens its form.
+// The posted card shows every setting, grouped as on the Zen, with the ones changed from the default marked, and a
+// "How to apply" button that says where each changed value goes. /tcp settings-template posts the factory defaults.
 const PREFIX = 'tcp-settings:';
 export const SETTINGS_BUTTON_ID = `${PREFIX}share`;
 const VERSION_SELECT_ID = `${PREFIX}version`;
 const STYLE_SELECT_ID = `${PREFIX}style`;
 const WEAPON_SELECT_ID = `${PREFIX}weapon`;
 const NEXT_ID = `${PREFIX}next`;
-const EDIT_RECOIL_ID = `${PREFIX}edit-recoil`;
-const ADD_ADS_ID = `${PREFIX}add-ads`;
-const ADD_EXTRAS_ID = `${PREFIX}add-extras`;
+const EDIT_SETUP_ID = `${PREFIX}edit-setup`;
+const DEFAULTS_ID = `${PREFIX}defaults`;
+const GROUP_BUTTON_PREFIX = `${PREFIX}g:`;
+const GROUP_MODAL_PREFIX = `${PREFIX}mg:`;
 const POST_ID = `${PREFIX}post`;
 const CANCEL_ID = `${PREFIX}cancel`;
 export const APPLY_ID = `${PREFIX}apply`;
-const RECOIL_MODAL_ID = `${PREFIX}m-recoil`;
-const ADS_MODAL_ID = `${PREFIX}m-ads`;
-const EXTRAS_MODAL_ID = `${PREFIX}m-extras`;
+const SETUP_MODAL_ID = `${PREFIX}m-setup`;
 
 const SETTINGS_COLOUR = 0xe8352b;
 export const SHARE_COOLDOWN_MS = 10 * 60 * 1000;
-const DRAFT_LIFETIME_MS = 20 * 60 * 1000;
+const DRAFT_LIFETIME_MS = 30 * 60 * 1000;
+export const CHANGED_MARK = '✦';
+const IN_GAME_FIELD = 'DayZ in-game sensitivity';
+const NOTES_FIELD = 'Notes';
 
-export const VERSIONS = ['Premium', 'Free'] as const;
-export type Version = (typeof VERSIONS)[number];
 export const PLAYSTYLES = ['Close range', 'Mid range', 'Long range', 'All-round'] as const;
 export const WEAPONS = ['Assault rifle', 'SMG', 'DMR', 'Sniper', 'Shotgun', 'Pistol', 'Any gun'] as const;
-
-// One entry per number a member can share: the card's field name, the menu page it lives on (as shown on
-// the Zen, 1-based), and the range the script accepts. Pages 21 to 24 differ by version: Premium has the
-// F.A.S.T. 2.0 settings there, the free version ADS Accuracy's. The names differ too, so a card's fields
-// say which version they are from.
-export const SETTING_FIELDS = {
-  vertical: { name: 'Vertical', page: 10, menu: 'Vertical Recoil', min: 0, max: 100 },
-  horizontal: { name: 'Horizontal', page: 11, menu: 'Horizontal Recoil', min: -50, max: 50 },
-  turn: { name: 'Turn Strength', page: 12, menu: 'Turn Strength', min: 0, max: 100 },
-  adsSens: { name: 'ADS Sens', page: 18, menu: 'ADS Sens', min: 0, max: 100 },
-  fireSens: { name: 'Fire Sens', page: 20, menu: 'Fire Sens', min: 20, max: 100 },
-  microPrecision: { name: 'Micro Precision', page: 21, menu: 'Micro Precision', min: 0, max: 100 },
-  trackResponse: { name: 'Track Response', page: 22, menu: 'Track Response', min: 0, max: 100 },
-  turnRelease: { name: 'Turn Release', page: 23, menu: 'Turn Release', min: 0, max: 100 },
-  recoverySpeed: { name: 'Recovery Speed', page: 24, menu: 'Recovery Speed', min: 0, max: 100 },
-  precision: { name: 'Precision', page: 21, menu: 'Precision', min: 0, max: 100 },
-  response: { name: 'Response', page: 22, menu: 'Response', min: 0, max: 100 },
-  easing: { name: 'Easing', page: 23, menu: 'Easing', min: 0, max: 100 },
-  steadyHold: { name: 'Steady Hold', page: 24, menu: 'Steady Hold', min: 0, max: 5 },
-} as const;
-export type SettingKey = keyof typeof SETTING_FIELDS;
-const RECOIL_KEYS: SettingKey[] = ['vertical', 'horizontal', 'turn'];
-/** Each version's ADS form: five boxes, the most a Discord form holds. */
-export const ADS_KEYS: Record<Version, SettingKey[]> = {
-  Premium: ['adsSens', 'microPrecision', 'trackResponse', 'turnRelease', 'recoverySpeed'],
-  Free: ['adsSens', 'precision', 'response', 'easing', 'steadyHold'],
-};
-const ALL_ADS_KEYS: SettingKey[] = [...new Set([...ADS_KEYS.Premium, ...ADS_KEYS.Free, 'fireSens' as SettingKey])];
-const PLACEHOLDERS: Partial<Record<SettingKey, string>> = {
-  adsSens: '60', microPrecision: '50', trackResponse: '50', turnRelease: '50', recoverySpeed: '50',
-  precision: '30', response: '100', easing: '12', steadyHold: '0',
-};
 
 export interface SettingsDraft {
   version?: Version;
@@ -85,71 +74,42 @@ export interface SettingsDraft {
   name: string;
   inGame: string;
   notes: string;
-  values: Partial<Record<SettingKey, number>>;
-  /** The raw text typed into each form box, kept so a form reopens with what was typed. */
+  /** Every setting of the version, from its factory defaults. */
+  values: Record<string, SettingValue>;
+  /** Numbers as typed into a form that was refused, so the form reopens with them. */
   typed: Record<string, string>;
-  hasAds: boolean;
   createdAt: number;
+  /** The owner's factory-defaults template. */
+  template?: boolean;
 }
 
 const drafts = new Map<string, SettingsDraft>();
 const lastShare = new Map<string, number>();
 
 function newDraft(now: number): SettingsDraft {
-  return { name: '', inGame: '', notes: '', values: {}, typed: {}, hasAds: false, createdAt: now };
+  return { name: '', inGame: '', notes: '', values: {}, typed: {}, createdAt: now };
 }
 
-/** A whole number within the setting's range. Blank is allowed for optional boxes. */
-export function parseSettingValue(key: SettingKey, raw: string, required: boolean): { value?: number } | { error: string } {
-  const field = SETTING_FIELDS[key];
-  const text = raw.trim();
-  if (!text) return required ? { error: `${field.name} is needed.` } : {};
-  if (!/^[+-]?\d{1,3}$/.test(text)) return { error: `${field.name} must be a whole number, like ${field.min < 0 ? '-3 or 5' : '26'}.` };
-  const value = Number(text);
-  if (value < field.min || value > field.max) return { error: `${field.name} must be between ${field.min} and ${field.max}.` };
-  return { value };
+/** A version's defaults, keeping what the member changed on the other version for the settings both have. */
+export function valuesForVersion(version: Version, previous: Record<string, SettingValue> = {}, from?: Version): Record<string, SettingValue> {
+  const values = defaultValues(version);
+  if (!from) return values;
+  for (const key of changedKeys(from, previous)) {
+    const setting = settingsOf(version).find((candidate) => candidate.key === key);
+    const old = previous[key];
+    if (!setting) continue;
+    if (setting.kind === 'number' ? 'value' in parseValue(setting, String(old)) : setting.choices?.includes(String(old))) values[key] = old;
+  }
+  return values;
 }
 
-/** Reads the recoil form. Name, Vertical and the in-game sensitivity are required. */
-export function readRecoilForm(form: { name: string; vertical: string; horizontal: string; turn: string; inGame: string }):
-  | { name: string; inGame: string; values: Partial<Record<SettingKey, number>> }
-  | { error: string } {
+/** Reads the setup form. The name and the in-game sensitivity are required, the notes are not. */
+export function readSetupForm(form: { name: string; inGame: string; notes: string }): { name: string; inGame: string; notes: string } | { error: string } {
   const name = form.name.trim();
   const inGame = form.inGame.trim();
   if (!name) return { error: 'Give your setup a name, for example "Long range M4".' };
   if (!inGame) return { error: 'Add your DayZ in-game aiming sensitivity. The values only work with it.' };
-  const values: Partial<Record<SettingKey, number>> = {};
-  for (const [key, raw, required] of [
-    ['vertical', form.vertical, true],
-    ['horizontal', form.horizontal, false],
-    ['turn', form.turn, false],
-  ] as const) {
-    const parsed = parseSettingValue(key, raw, required);
-    if ('error' in parsed) return parsed;
-    if (parsed.value !== undefined) values[key] = parsed.value;
-  }
-  return { name, inGame, values };
-}
-
-/** Reads a version's ADS form. Every box is optional, but at least one value is needed. */
-export function readAdsForm(version: Version, form: Partial<Record<SettingKey, string>>):
-  | { values: Partial<Record<SettingKey, number>> }
-  | { error: string } {
-  const values: Partial<Record<SettingKey, number>> = {};
-  for (const key of ADS_KEYS[version]) {
-    const parsed = parseSettingValue(key, form[key] ?? '', false);
-    if ('error' in parsed) return parsed;
-    if (parsed.value !== undefined) values[key] = parsed.value;
-  }
-  if (Object.keys(values).length === 0) return { error: 'Fill in at least one ADS value, or press Post it to share without ADS.' };
-  return { values };
-}
-
-/** Reads the Fire Sens and notes form. Both are optional. */
-export function readExtrasForm(form: { fireSens: string; notes: string }): { fireSens?: number; notes: string } | { error: string } {
-  const parsed = parseSettingValue('fireSens', form.fireSens, false);
-  if ('error' in parsed) return parsed;
-  return { fireSens: parsed.value, notes: form.notes.trim() };
+  return { name, inGame, notes: form.notes.trim() };
 }
 
 /** Minutes until this member may share again, or 0 if they can share now. */
@@ -159,10 +119,9 @@ export function cooldownMinutesLeft(last: number | undefined, now: number): numb
   return left > 0 ? Math.ceil(left / 60_000) : 0;
 }
 
-function valueFields(draft: SettingsDraft, keys: SettingKey[]): APIEmbedField[] {
-  return keys
-    .filter((key) => draft.values[key] !== undefined)
-    .map((key) => ({ name: SETTING_FIELDS[key].name, value: `\`${draft.values[key]}\``, inline: true }));
+/** One line of a group on the card: `Vertical \`26\` ✦`. */
+function settingLine(setting: SettingDef, value: SettingValue, changed: boolean): string {
+  return `${setting.label} \`${displayValue(value)}\`${changed ? ` ${CHANGED_MARK}` : ''}`;
 }
 
 /** Pads a row of inline fields to three, so the next section starts on a fresh row. */
@@ -172,29 +131,40 @@ function padRow(fields: APIEmbedField[]): APIEmbedField[] {
   return padded;
 }
 
-/** The shared card: a stat sheet with the member's name, tags, recoil and ADS values. */
-export function buildSettingsCard(draft: SettingsDraft, author: { name: string; iconURL?: string }, thumbnail?: string): EmbedBuilder {
-  const tags = [draft.version, draft.playstyle, draft.weapon].filter(Boolean).map((tag) => `**${tag}**`).join('  ·  ');
+/** The shared card: every setting of the version, grouped as on the Zen, changed values marked. */
+export function buildSettingsCard(draft: SettingsDraft, author: { name: string; iconURL?: string }): EmbedBuilder {
+  const version = draft.version ?? 'Premium';
+  const values = { ...defaultValues(version), ...draft.values };
+  const changed = new Set(changedKeys(version, values));
+  const tags = [version, draft.template ? 'Template' : draft.playstyle, draft.template ? undefined : draft.weapon]
+    .filter(Boolean)
+    .map((tag) => `**${tag}**`)
+    .join('  ·  ');
+  const intro = draft.template
+    ? 'The factory defaults: what a factory reset gives you. Start here, then tune one setting at a time.'
+    : changed.size > 0
+      ? `${CHANGED_MARK} marks what this setup changed from the factory defaults.`
+      : 'Everything on this setup is the factory default.';
   const embed = new EmbedBuilder()
     .setColor(SETTINGS_COLOUR)
     .setAuthor({ name: author.name, iconURL: author.iconURL })
     .setTitle(draft.name || 'Untitled setup')
-    .setFooter({ text: `T.C.P${draft.version ? ` ${draft.version}` : ''} · Values assume a similar DayZ sensitivity. Tune one setting at a time.` })
+    .setDescription(`${tags}\n${intro}`)
+    .setFooter({
+      text: draft.template
+        ? `T.C.P ${version} · Factory defaults · Press How to apply to see where each setting is.`
+        : `T.C.P ${version} · Values assume a similar DayZ sensitivity. Tune one setting at a time.`,
+    })
     .setTimestamp();
-  if (tags) embed.setDescription(tags);
-  if (thumbnail) embed.setThumbnail(thumbnail);
 
-  const fields: APIEmbedField[] = [];
-  const recoil = valueFields(draft, RECOIL_KEYS);
-  if (recoil.length > 0) {
-    fields.push({ name: 'ANTI-RECOIL', value: '​', inline: false }, ...padRow(recoil));
-  }
-  const ads = valueFields(draft, ALL_ADS_KEYS);
-  if (ads.length > 0) {
-    fields.push({ name: draft.version === 'Premium' ? 'F.A.S.T. 2.0' : 'ADS ACCURACY', value: '​', inline: false }, ...padRow(ads));
-  }
-  fields.push({ name: 'DayZ in-game sensitivity', value: draft.inGame || '—', inline: false });
-  if (draft.notes) fields.push({ name: 'Notes', value: draft.notes, inline: false });
+  const groups: APIEmbedField[] = groupsOf(version).map((group) => ({
+    name: group.title,
+    value: group.info ?? group.items.map((setting) => settingLine(setting, values[setting.key], changed.has(setting.key))).join('\n'),
+    inline: true,
+  }));
+  const fields = padRow(groups);
+  fields.push({ name: IN_GAME_FIELD, value: draft.inGame || '—', inline: false });
+  if (draft.notes) fields.push({ name: NOTES_FIELD, value: draft.notes, inline: false });
   return embed.addFields(fields);
 }
 
@@ -203,30 +173,110 @@ export function cardVersion(description: string | null | undefined): Version | n
   return VERSIONS.find((version) => (description ?? '').includes(`**${version}**`)) ?? null;
 }
 
-/** "How to apply": which menu page each value on a card goes on, read back from the card's fields. */
+const LINE = /^(.+?) `([^`]+)`/;
+
+/**
+ * Reads a card back: the value shown for each setting label. Cards with every setting have one field per group,
+ * a line per setting; the cards posted before (a field per value) are read too.
+ */
+export function readCard(fields: { name: string; value: string }[]): { values: Map<string, string>; inGame?: string; full: boolean } {
+  const values = new Map<string, string>();
+  let inGame: string | undefined;
+  let full = false;
+  for (const field of fields) {
+    if (field.name === IN_GAME_FIELD) {
+      inGame = field.value;
+      continue;
+    }
+    if (field.name === NOTES_FIELD) continue;
+    const lines = field.value.split('\n').map((line) => line.match(LINE)).filter((match): match is RegExpMatchArray => Boolean(match));
+    if (lines.length > 0 && !/^`[^`]+`$/.test(field.value.trim())) {
+      full = true;
+      for (const match of lines) values.set(match[1].trim(), match[2].trim());
+      continue;
+    }
+    const plain = field.value.replace(/`/g, '').trim();
+    if (plain && plain !== '​') values.set(field.name, plain);
+  }
+  return { values, inGame, full };
+}
+
+/** The version a card without a tag was made for, from the settings it shows; null when both versions have them. */
+function inferVersion(labels: string[]): Version | null {
+  const premium = new Set(settingsOf('Premium').map((setting) => setting.label));
+  const free = new Set(settingsOf('Free').map((setting) => setting.label));
+  if (labels.some((label) => premium.has(label) && !free.has(label))) return 'Premium';
+  if (labels.some((label) => free.has(label) && !premium.has(label))) return 'Free';
+  return null;
+}
+
+const MENU_HOW: Record<Version, string> = {
+  Premium:
+    '**On your Zen:** hold L2 + OPTIONS (LT + Menu on Xbox) to open the menu. LEFT/RIGHT picks the group (its name is in the header), L1/R1 (LB/RB) the item, UP/DOWN sets a value (hold X/A for bigger steps), X/A switches ON/OFF, and Circle/B saves.',
+  Free:
+    '**On your Zen:** hold L2 + OPTIONS (LT + Menu on Xbox) to open the menu. LEFT/RIGHT picks the page, L1/R1 (LB/RB) the item on Lean Spam, Drop Shot and Auto Movement, UP/DOWN sets a value (hold X/A for steps of 10), X/A switches ON/OFF, and Circle/B saves.',
+};
+
+const FACTORY_RESET: Record<Version, string> = {
+  Premium: 'A factory reset sets every default at once: in the menu, hold L1 + R1 + X for 2 seconds (LB + RB + A on Xbox). It keeps your Workshop recordings.',
+  Free: 'A factory reset sets every default at once: in the menu, hold L1 + R1 + X for 2 seconds (LB + RB + A on Xbox). It keeps your Weapon Profiles.',
+};
+
+/** Where a setting goes; for an untagged card whose settings both versions have, both places. */
+function guideLine(version: Version | null, setting: SettingDef, value: string): string {
+  const location = version
+    ? locationOf(version, setting.key)
+    : VERSIONS.map((v) => [v, locationOf(v, setting.key)] as const)
+        .filter(([, where]) => where)
+        .map(([v, where]) => `${v} ${where}`)
+        .join(' · ');
+  return `\`${location}\` ${setting.menu} → **${value}**`;
+}
+
+/** Every setting of a version, or of both (by label, Premium's first) for an untagged card. */
+function catalogueFor(version: Version | null): SettingDef[] {
+  if (version) return settingsOf(version);
+  const premium = settingsOf('Premium');
+  const labels = new Set(premium.map((setting) => setting.label));
+  return [...premium, ...settingsOf('Free').filter((setting) => !labels.has(setting.label))];
+}
+
+/** "How to apply": where each value on a card goes on the Zen. Full cards list only what differs from the defaults. */
 export function applyGuide(fields: { name: string; value: string }[], description?: string | null): string {
-  const byName = new Map(fields.map((field) => [field.name, field.value.replace(/`/g, '').trim()]));
-  const version = cardVersion(description);
+  const card = readCard(fields);
+  const version = cardVersion(description) ?? inferVersion([...card.values.keys()]);
+  const shown = catalogueFor(version).filter((setting) => card.values.has(setting.label));
+  // The free version's settings in page order, as LEFT/RIGHT reaches them (Premium's groups already are).
+  if (version === 'Free') shown.sort((a, b) => (a.page ?? 0) - (b.page ?? 0) || (a.pageItem ?? '').localeCompare(b.pageItem ?? ''));
+  if (shown.length === 0) return 'This card has no values to apply.';
+  const template = (description ?? '').includes('**Template**');
+  const listed = card.full && !template ? shown.filter((setting) => displayValue(setting.def) !== card.values.get(setting.label)) : shown;
+  const how = MENU_HOW[version ?? 'Premium'];
   const made =
     version === 'Premium'
-      ? 'Made for **T.C.P Premium**: pages 21 to 24 are the F.A.S.T. 2.0 pages. On the free version, copy the anti-recoil values only.'
+      ? 'Made for **T.C.P Premium**. On the free version, copy Vertical, Horizontal and Turn Strength only.'
       : version === 'Free'
-        ? 'Made for the **free version**: pages 21 to 24 are the ADS Accuracy pages. On Premium, copy the anti-recoil values only.'
+        ? 'Made for the **free version**. On Premium, copy Vertical, Horizontal and Turn Strength only.'
         : '';
-  const lines = (Object.keys(SETTING_FIELDS) as SettingKey[])
-    .filter((key) => byName.has(SETTING_FIELDS[key].name))
-    .sort((a, b) => SETTING_FIELDS[a].page - SETTING_FIELDS[b].page)
-    .map((key) => `\`Page ${SETTING_FIELDS[key].page}\` ${SETTING_FIELDS[key].menu} → **${byName.get(SETTING_FIELDS[key].name)}**`);
-  if (lines.length === 0) return 'This card has no values to apply.';
-  const inGame = byName.get('DayZ in-game sensitivity');
+  const lines = listed.map((setting) => guideLine(version, setting, card.values.get(setting.label) ?? ''));
+  const body = template
+    ? ['**Where every setting is** (with its factory default):', ...lines, '', FACTORY_RESET[version ?? 'Premium']]
+    : card.full
+    ? lines.length > 0
+      ? ['**Change these from the factory defaults:**', ...lines, '', `Everything else on the card is the default. ${FACTORY_RESET[version ?? 'Premium']}`]
+      : [`**This card is the factory defaults.** ${FACTORY_RESET[version ?? 'Premium']}`]
+    : lines;
+  const inGame = !template && card.inGame && card.inGame !== '—' ? card.inGame : undefined;
   return [
-    '**On your Zen:** hold L2 + OPTIONS (LT + Menu on Xbox) to open the menu, LEFT/RIGHT to the page, UP/DOWN to set the value (hold X/A for steps of 10), then Circle/B to save.',
+    how,
     ...(made ? ['', made] : []),
     '',
-    ...lines,
+    ...body,
     '',
-    inGame ? `These values were made with a DayZ in-game aiming sensitivity of **${inGame}**. If yours is different, expect to adjust Vertical.` : '',
-  ].join('\n').trim();
+    inGame ? `Made with a DayZ in-game aiming sensitivity of **${inGame}**. If yours is different, expect to adjust Vertical.` : '',
+  ]
+    .join('\n')
+    .trim();
 }
 
 export function buildSettingsPanel() {
@@ -239,11 +289,11 @@ export function buildSettingsPanel() {
         '',
         '**How it works**',
         '`1` Pick **Premium** or **Free**, your playstyle and weapon',
-        '`2` Enter your anti-recoil values',
-        '`3` Add your ADS values (optional): F.A.S.T. 2.0 on Premium, ADS Accuracy on Free',
+        '`2` Name your setup and add your DayZ in-game sensitivity',
+        '`3` Every setting starts at its factory default: open the groups you changed on your Zen and set them',
         '`4` Check the preview and post it',
         '',
-        'Every card is tagged **Premium** or **Free** and has a **How to apply** button that shows the exact menu page for each value.',
+        `Every card shows **every setting**, grouped as on the Zen, with ${CHANGED_MARK} on what was changed, and a **How to apply** button that says exactly where each one goes.`,
       ].join('\n'),
     );
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -258,6 +308,12 @@ export async function ensureSettingsPanel(client: Client): Promise<void> {
     return;
   }
   await ensurePanel(client, env.SETTINGS_CHANNEL_ID, SETTINGS_BUTTON_ID, buildSettingsPanel(), 'settings');
+}
+
+function applyRow() {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(APPLY_ID).setLabel('How to apply').setStyle(ButtonStyle.Secondary),
+  );
 }
 
 // ---- wizard screens --------------------------------------------------------------------------
@@ -277,7 +333,7 @@ function stepOne(draft: SettingsDraft) {
     embeds: [
       tcpEmbed({
         title: 'Share my settings · Step 1 of 3',
-        description: 'Pick the version your setup is for (**Premium** or **Free**: they have different ADS pages), your playstyle and weapon, then press **Next**.',
+        description: 'Pick the version your setup is for (**Premium** or **Free**: their menus differ), your playstyle and weapon, then press **Next**.',
       }),
     ],
     components: [
@@ -287,7 +343,7 @@ function stepOne(draft: SettingsDraft) {
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
           .setCustomId(NEXT_ID)
-          .setLabel('Next: anti-recoil')
+          .setLabel('Next: name your setup')
           .setStyle(ButtonStyle.Primary)
           .setDisabled(!draft.version || !draft.playstyle || !draft.weapon),
         new ButtonBuilder().setCustomId(CANCEL_ID).setLabel('Cancel').setStyle(ButtonStyle.Secondary),
@@ -296,74 +352,160 @@ function stepOne(draft: SettingsDraft) {
   };
 }
 
-function previewScreen(draft: SettingsDraft, author: { name: string; iconURL?: string }, thumbnail?: string, warning = '') {
-  const header = draft.hasAds
-    ? { title: 'Preview', description: 'Happy with it? Post it, or edit any part.' }
-    : { title: 'Share my settings · Step 3 of 3', description: 'Add your ADS values (optional), or post it as it is.' };
+/** The group buttons, five to a row: highlighted where the member changed something. */
+export function groupButtonRows(version: Version, values: Record<string, SettingValue>) {
+  const changed = new Set(changedKeys(version, values));
+  const buttons = editParts(version).map((part) =>
+    new ButtonBuilder()
+      .setCustomId(`${GROUP_BUTTON_PREFIX}${part.id}`)
+      .setLabel(part.part ? `${part.group.title} ${part.part}` : part.group.title)
+      .setStyle(part.items.some((setting) => changed.has(setting.key)) ? ButtonStyle.Primary : ButtonStyle.Secondary),
+  );
+  const rows: ActionRowBuilder<ButtonBuilder>[] = [];
+  for (let i = 0; i < buttons.length; i += 5) rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(i, i + 5)));
+  return rows;
+}
+
+function editorScreen(draft: SettingsDraft, author: { name: string; iconURL?: string }, message = '', tone: 'brand' | 'warning' = 'brand') {
+  const version = draft.version ?? 'Premium';
+  const changes = changedKeys(version, draft.values).length;
+  const lead = draft.template
+    ? 'Every setting is at its factory default.'
+    : `Every setting starts at its factory default. Press a group to set it as it is on your Zen (${changes} changed so far: blue groups).`;
   return {
     content: '',
     embeds: [
-      tcpEmbed({ title: header.title, description: [warning, header.description].filter(Boolean).join('\n'), tone: warning ? 'warning' : 'brand' }),
-      buildSettingsCard(draft, author, thumbnail),
+      tcpEmbed({
+        title: 'Share my settings · Step 3 of 3',
+        description: [message, lead, 'When the preview matches your Zen, press **Post it**.'].filter(Boolean).join('\n\n'),
+        tone,
+      }),
+      buildSettingsCard(draft, author),
     ],
     components: [
+      ...groupButtonRows(version, draft.values),
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId(POST_ID).setLabel('Post it').setStyle(ButtonStyle.Success),
-        new ButtonBuilder().setCustomId(ADD_ADS_ID).setLabel(draft.hasAds ? 'Edit ADS' : 'Add ADS values').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId(ADD_EXTRAS_ID).setLabel('Fire Sens & notes').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId(EDIT_RECOIL_ID).setLabel('Edit anti-recoil').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId(CANCEL_ID).setLabel('Cancel').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(EDIT_SETUP_ID).setLabel('Name & notes').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(DEFAULTS_ID).setLabel('Back to defaults').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(CANCEL_ID).setLabel('Cancel').setStyle(ButtonStyle.Danger),
       ),
     ],
   };
 }
 
-function input(id: string, label: string, required: boolean, placeholder: string, value: string | undefined, style = TextInputStyle.Short, max = 4) {
+function textInput(id: string, label: string, required: boolean, placeholder: string, value: string | undefined, style = TextInputStyle.Short, max = 60) {
   const box = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(max).setPlaceholder(placeholder);
   if (value) box.setValue(value);
   return new ActionRowBuilder<TextInputBuilder>().addComponents(box);
 }
 
-function recoilModal(draft: SettingsDraft) {
-  const t = draft.typed;
+function setupModal(draft: SettingsDraft) {
   return new ModalBuilder()
-    .setCustomId(RECOIL_MODAL_ID)
-    .setTitle('Step 2 of 3 · Anti-recoil')
+    .setCustomId(SETUP_MODAL_ID)
+    .setTitle('Step 2 of 3 · Your setup')
     .addComponents(
-      input('name', 'Setup name', true, 'Long range M4', t.name, TextInputStyle.Short, 60),
-      input('vertical', 'Vertical Recoil (0 to 100)', true, '26', t.vertical),
-      input('horizontal', 'Horizontal Recoil (-50 to 50, optional)', false, '0', t.horizontal),
-      input('turn', 'Turn Strength (0 to 100, optional)', false, '40', t.turn),
-      input('inGame', 'DayZ in-game aiming sensitivity', true, 'Vertical 3 / Horizontal 5', t.inGame, TextInputStyle.Short, 60),
+      textInput('name', 'Setup name', true, 'Long range M4', draft.name),
+      textInput('inGame', 'DayZ in-game aiming sensitivity', true, 'Vertical 3 / Horizontal 5', draft.inGame),
+      textInput('notes', 'Notes (optional)', false, 'Gun, range, playstyle, anything that helps', draft.notes, TextInputStyle.Paragraph, 500),
     );
 }
 
-function adsModal(draft: SettingsDraft) {
-  const t = draft.typed;
-  const version = draft.version ?? 'Premium';
-  return new ModalBuilder()
-    .setCustomId(ADS_MODAL_ID)
-    .setTitle(`Step 3 of 3 · ${version === 'Premium' ? 'F.A.S.T. 2.0' : 'ADS Accuracy'} (optional)`)
-    .addComponents(
-      ...ADS_KEYS[version].map((key) => {
-        const field = SETTING_FIELDS[key];
-        return input(key, `${field.menu} (${field.min} to ${field.max})`, false, PLACEHOLDERS[key] ?? '', t[key]);
-      }),
-    );
+function clip(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-function extrasModal(draft: SettingsDraft) {
-  const t = draft.typed;
-  return new ModalBuilder()
-    .setCustomId(EXTRAS_MODAL_ID)
-    .setTitle('Fire Sens & notes (optional)')
-    .addComponents(
-      input('fireSens', 'Fire Sens (20 to 100)', false, '75', t.fireSens),
-      input('notes', 'Notes', false, 'Gun, range, playstyle, anything that helps', t.notes, TextInputStyle.Paragraph, 500),
-    );
+/** A setting's line in a form: its range and default, and the hint. */
+export function settingFormLabel(setting: SettingDef): { label: string; description: string } {
+  const range = setting.kind === 'number' ? ` (${setting.min} to ${setting.max})` : '';
+  const steps = setting.step ? ` Steps of ${setting.step}.` : '';
+  return {
+    label: clip(`${setting.menu}${range}`, 45),
+    description: clip(`Default ${displayValue(setting.def)}.${steps}${setting.hint ? ` ${setting.hint}` : ''}`, 100),
+  };
+}
+
+/** A group's form: a number box or an ON/OFF (or word) pick per setting, filled with the current values. */
+export function groupModal(version: Version, part: GroupPart, values: Record<string, SettingValue>, typed: Record<string, string> = {}): ModalBuilder {
+  const modal = new ModalBuilder()
+    .setCustomId(`${GROUP_MODAL_PREFIX}${part.id}`)
+    .setTitle(clip(`${part.group.title}${part.part ? ` ${part.part}` : ''} · ${version}`, 45));
+  for (const setting of part.items) {
+    const { label, description } = settingFormLabel(setting);
+    const current = values[setting.key] ?? setting.def;
+    const row = new LabelBuilder().setLabel(label).setDescription(description);
+    if (setting.kind === 'number') {
+      row.setTextInputComponent(
+        new TextInputBuilder()
+          .setCustomId(setting.key)
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true)
+          .setMaxLength(5)
+          .setPlaceholder(String(setting.def))
+          .setValue(typed[setting.key] ?? displayValue(current)),
+      );
+    } else {
+      row.setStringSelectMenuComponent(
+        new StringSelectMenuBuilder()
+          .setCustomId(setting.key)
+          .setRequired(true)
+          .setMinValues(1)
+          .setMaxValues(1)
+          .addOptions((setting.choices ?? []).map((option) => ({ label: option, value: option, default: option === displayValue(current) }))),
+      );
+    }
+    modal.addLabelComponents(row);
+  }
+  return modal;
 }
 
 const ended = (text: string, tone: 'brand' | 'success' | 'warning' | 'danger' = 'brand') => finalNotice(text, { tone });
+
+async function postCard(client: Client, draft: SettingsDraft, author: { name: string; iconURL?: string }) {
+  const channel = await fetchSendableChannel(client, env.SETTINGS_CHANNEL_ID ?? '');
+  if (!channel) throw new Error('SETTINGS_CHANNEL_ID is not a text channel');
+  const message = await channel.send({ embeds: [buildSettingsCard(draft, author)], components: [applyRow()], allowedMentions: { parse: [] } });
+  await repostPanel(client, channel, SETTINGS_BUTTON_ID, buildSettingsPanel());
+  return message;
+}
+
+// ---- /tcp settings-template ------------------------------------------------------------------
+
+/** The owner's template: a card with every setting of a version at its factory default. */
+export function templateDraft(version: Version, now = Date.now()): SettingsDraft {
+  return {
+    ...newDraft(now),
+    version,
+    name: `T.C.P ${version} · Default settings`,
+    inGame: 'Any: set Vertical by feel for your own sensitivity',
+    values: defaultValues(version),
+    template: true,
+  };
+}
+
+export async function handleSettingsTemplateCommand(interaction: ChatInputCommandInteraction): Promise<void> {
+  if (!isOwnerId(interaction.user.id)) {
+    await interaction.reply({ ...notice('Only the owner can use this command.', { tone: 'danger' }), ephemeral: true });
+    return;
+  }
+  if (!env.SETTINGS_CHANNEL_ID) {
+    await interaction.reply({ ...notice('Settings sharing is not set up yet (SETTINGS_CHANNEL_ID).', { tone: 'warning' }), ephemeral: true });
+    return;
+  }
+  const version = VERSIONS.find((v) => v === interaction.options.getString('version')) ?? 'Premium';
+  const notes = interaction.options.getString('notes')?.trim() ?? '';
+  const draft = { ...templateDraft(version), notes };
+  const bot = interaction.client.user;
+  try {
+    await interaction.deferReply({ ephemeral: true });
+    const message = await postCard(interaction.client, draft, { name: bot?.displayName ?? 'T.C.P', iconURL: bot?.displayAvatarURL() });
+    logger.info(`[TCP Settings] Owner posted the ${version} default settings template`);
+    await interaction.editReply(notice(`Posted the ${version} default settings: ${message.url}`, { tone: 'success' }));
+  } catch (error) {
+    logger.error({ err: error }, '[TCP Settings ERROR] Could not post the settings template');
+    await interaction.editReply(notice('Could not post the template. Check the bot can post in the settings channel.', { tone: 'danger' }));
+  }
+}
 
 // ---- interaction handling ----------------------------------------------------------------------
 
@@ -384,12 +526,12 @@ export async function handleSettingsInteraction(interaction: Interaction): Promi
     return true;
   }
   const userId = interaction.user.id;
+  const owner = isOwnerId(userId);
   const now = Date.now();
   const author = { name: interaction.user.displayName ?? interaction.user.username, iconURL: interaction.user.displayAvatarURL() };
-  const thumbnail = interaction.client.user?.displayAvatarURL();
 
   if (interaction.isButton() && id === SETTINGS_BUTTON_ID) {
-    const wait = cooldownMinutesLeft(lastShare.get(userId), now);
+    const wait = owner ? 0 : cooldownMinutesLeft(lastShare.get(userId), now);
     if (wait > 0) {
       await interaction.reply({
         ...notice(`You shared a setup recently. You can share another in ${wait} minute${wait === 1 ? '' : 's'}.`, { tone: 'warning' }),
@@ -415,16 +557,16 @@ export async function handleSettingsInteraction(interaction: Interaction): Promi
     }
     return true;
   }
+  const version = draft.version ?? 'Premium';
 
   if (interaction.isStringSelectMenu()) {
     if (id === VERSION_SELECT_ID) {
-      const version = VERSIONS.find((v) => v === interaction.values[0]);
-      // Each version has its own ADS pages, so a change of version drops ADS values already typed.
-      if (version && version !== draft.version) {
-        for (const key of ALL_ADS_KEYS) if (key !== 'fireSens') delete draft.values[key];
-        draft.hasAds = false;
+      const picked = VERSIONS.find((v) => v === interaction.values[0]);
+      if (picked && picked !== draft.version) {
+        draft.values = valuesForVersion(picked, draft.values, draft.version);
+        draft.typed = {};
       }
-      draft.version = version;
+      draft.version = picked;
     }
     if (id === STYLE_SELECT_ID) draft.playstyle = interaction.values[0];
     if (id === WEAPON_SELECT_ID) draft.weapon = interaction.values[0];
@@ -438,36 +580,34 @@ export async function handleSettingsInteraction(interaction: Interaction): Promi
       await interaction.update(ended('Cancelled. Nothing was posted.'));
       return true;
     }
-    if (id === NEXT_ID || id === EDIT_RECOIL_ID) {
-      await interaction.showModal(recoilModal(draft));
+    if (id === NEXT_ID || id === EDIT_SETUP_ID) {
+      await interaction.showModal(setupModal(draft));
       return true;
     }
-    if (id === ADD_ADS_ID) {
-      await interaction.showModal(adsModal(draft));
+    if (id === DEFAULTS_ID) {
+      draft.values = defaultValues(version);
+      draft.typed = {};
+      await interaction.update(editorScreen(draft, author, 'Every setting is back at its factory default.'));
       return true;
     }
-    if (id === ADD_EXTRAS_ID) {
-      await interaction.showModal(extrasModal(draft));
+    if (id.startsWith(GROUP_BUTTON_PREFIX)) {
+      const part = editParts(version).find((candidate) => candidate.id === id.slice(GROUP_BUTTON_PREFIX.length));
+      if (!part) return false;
+      await interaction.showModal(groupModal(version, part, draft.values, draft.typed));
       return true;
     }
     if (id === POST_ID) {
-      const wait = cooldownMinutesLeft(lastShare.get(userId), now);
+      const wait = owner ? 0 : cooldownMinutesLeft(lastShare.get(userId), now);
       if (wait > 0) {
         await interaction.update(ended(`You shared a setup recently. You can share another in ${wait} minute${wait === 1 ? '' : 's'}.`, 'warning'));
         return true;
       }
       try {
-        const channel = await fetchSendableChannel(interaction.client, env.SETTINGS_CHANNEL_ID);
-        if (!channel) throw new Error('SETTINGS_CHANNEL_ID is not a text channel');
-        const apply = new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder().setCustomId(APPLY_ID).setLabel('How to apply').setStyle(ButtonStyle.Secondary),
-        );
-        const message = await channel.send({ embeds: [buildSettingsCard(draft, author, thumbnail)], components: [apply], allowedMentions: { parse: [] } });
+        const message = await postCard(interaction.client, draft, author);
         lastShare.set(userId, now);
         drafts.delete(userId);
         logger.info(`[TCP Settings] ${userId} shared "${draft.name}"`);
         await interaction.update(ended(`Posted! Thanks for sharing: ${message.url}`, 'success'));
-        await repostPanel(interaction.client, channel, SETTINGS_BUTTON_ID, buildSettingsPanel());
       } catch (error) {
         logger.error({ err: error }, '[TCP Settings ERROR] Could not post a shared setup');
         await interaction.update(ended('Something went wrong posting your setup. Please try again later.', 'danger'));
@@ -478,61 +618,52 @@ export async function handleSettingsInteraction(interaction: Interaction): Promi
   }
 
   if (!interaction.isModalSubmit() || !interaction.isFromMessage()) return false;
-  const value = (key: string) => interaction.fields.getTextInputValue(key);
 
-  if (id === RECOIL_MODAL_ID) {
-    for (const key of ['name', 'vertical', 'horizontal', 'turn', 'inGame']) draft.typed[key] = value(key);
-    const result = readRecoilForm({ name: value('name'), vertical: value('vertical'), horizontal: value('horizontal'), turn: value('turn'), inGame: value('inGame') });
+  if (id === SETUP_MODAL_ID) {
+    const form = {
+      name: interaction.fields.getTextInputValue('name'),
+      inGame: interaction.fields.getTextInputValue('inGame'),
+      notes: interaction.fields.getTextInputValue('notes'),
+    };
+    Object.assign(draft, { name: form.name.trim(), inGame: form.inGame.trim(), notes: form.notes.trim() });
+    const result = readSetupForm(form);
     if ('error' in result) {
       await interaction.update({
         content: '',
-        embeds: [
-          tcpEmbed({ title: 'Share my settings · Step 2 of 3', description: `${result.error} Press the button to fix it; what you typed is kept.`, tone: 'warning' }),
-        ],
+        embeds: [tcpEmbed({ title: 'Share my settings · Step 2 of 3', description: `${result.error} Press the button to fix it; what you typed is kept.`, tone: 'warning' })],
         components: [
           new ActionRowBuilder<ButtonBuilder>().addComponents(
-            new ButtonBuilder().setCustomId(EDIT_RECOIL_ID).setLabel('Fix anti-recoil').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId(EDIT_SETUP_ID).setLabel('Fix it').setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId(CANCEL_ID).setLabel('Cancel').setStyle(ButtonStyle.Secondary),
           ),
         ],
       });
       return true;
     }
-    draft.name = result.name;
-    draft.inGame = result.inGame;
-    for (const key of RECOIL_KEYS) delete draft.values[key];
-    Object.assign(draft.values, result.values);
-    await interaction.update(previewScreen(draft, author, thumbnail));
+    if (Object.keys(draft.values).length === 0) draft.values = defaultValues(version);
+    await interaction.update(editorScreen(draft, author));
     return true;
   }
 
-  if (id === ADS_MODAL_ID) {
-    const version = draft.version ?? 'Premium';
-    const form: Partial<Record<SettingKey, string>> = {};
-    for (const key of ADS_KEYS[version]) form[key] = draft.typed[key] = value(key);
-    const result = readAdsForm(version, form);
+  if (id.startsWith(GROUP_MODAL_PREFIX)) {
+    const part = editParts(version).find((candidate) => candidate.id === id.slice(GROUP_MODAL_PREFIX.length));
+    if (!part) return false;
+    const form: Record<string, string> = {};
+    for (const setting of part.items) {
+      form[setting.key] =
+        setting.kind === 'number'
+          ? interaction.fields.getTextInputValue(setting.key)
+          : (interaction.fields.getStringSelectValues(setting.key)[0] ?? '');
+    }
+    const result = applyGroupForm(version, part.id, form, { ...defaultValues(version), ...draft.values });
     if ('error' in result) {
-      await interaction.update(previewScreen(draft, author, thumbnail, result.error));
+      for (const setting of part.items) if (setting.kind === 'number') draft.typed[setting.key] = form[setting.key];
+      await interaction.update(editorScreen(draft, author, `${result.error} Press **${part.group.title}${part.part ? ` ${part.part}` : ''}** again to fix it.`, 'warning'));
       return true;
     }
-    for (const key of ADS_KEYS[version]) delete draft.values[key];
-    Object.assign(draft.values, result.values);
-    draft.hasAds = true;
-    await interaction.update(previewScreen(draft, author, thumbnail));
-    return true;
-  }
-
-  if (id === EXTRAS_MODAL_ID) {
-    for (const key of ['fireSens', 'notes']) draft.typed[key] = value(key);
-    const result = readExtrasForm({ fireSens: value('fireSens'), notes: value('notes') });
-    if ('error' in result) {
-      await interaction.update(previewScreen(draft, author, thumbnail, result.error));
-      return true;
-    }
-    if (result.fireSens === undefined) delete draft.values.fireSens;
-    else draft.values.fireSens = result.fireSens;
-    draft.notes = result.notes;
-    await interaction.update(previewScreen(draft, author, thumbnail));
+    for (const setting of part.items) delete draft.typed[setting.key];
+    draft.values = result.values;
+    await interaction.update(editorScreen(draft, author, result.note ?? ''));
     return true;
   }
   return false;

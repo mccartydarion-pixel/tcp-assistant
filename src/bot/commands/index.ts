@@ -17,6 +17,7 @@ import { handleReleaseCommand, handleSyncCommand, handleTraceCommand } from '../
 import { handleAnnouncementsCommand } from '../../announcements/announcements.js';
 import { handleAuditCommand } from '../../premium/eliteAudit.js';
 import { handleStatsCommand } from '../../owner/stats.js';
+import { handleSettingsTemplateCommand } from '../../settings/settingsPanel.js';
 import { handleHoursCommand } from '../../tickets/supportHours.js';
 import { handleLeaderboardCommand, handleTicTacToeCommand } from '../../fun/ticTacToe.js';
 import { casinoCommandData, handleCasinoCommand } from '../../casino/casino.js';
@@ -138,6 +139,15 @@ export function createCommands(
         .addStringOption((option) => option.setName('editions').setDescription('e.g. Premium · Free').setRequired(false).setMaxLength(100))
         .addStringOption((option) => option.setName('download').setDescription('A download link (not DayZ: it uses Download Premium)').setRequired(false).setMaxLength(500)),
     )
+    .addSubcommand((command) =>
+      command
+        .setName('settings-template')
+        .setDescription('Owner: post a card with every setting at its factory default in the settings channel')
+        .addStringOption((option) =>
+          option.setName('version').setDescription('Which version').setRequired(true).addChoices({ name: 'Premium', value: 'Premium' }, { name: 'Free', value: 'Free' }),
+        )
+        .addStringOption((option) => option.setName('notes').setDescription('Optional notes shown on the card').setRequired(false).setMaxLength(500)),
+    )
     .addSubcommand((command) => command.setName('stats').setDescription('Owner: subscribers, revenue, license holders and support this week'))
     .addSubcommand((command) => command.setName('audit').setDescription('Owner: who holds the Elite role without a subscription or days'))
     .addSubcommand((command) =>
@@ -204,6 +214,10 @@ export function createCommands(
         }
         if (subcommand === 'script') {
           await handleScriptCommand(interaction);
+          return;
+        }
+        if (subcommand === 'settings-template') {
+          await handleSettingsTemplateCommand(interaction);
           return;
         }
         if (subcommand === 'stats') {
