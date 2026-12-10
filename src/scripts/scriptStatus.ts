@@ -14,6 +14,7 @@ import {
   type Message,
 } from 'discord.js';
 import { env } from '../config/env.js';
+import { licenseChannelId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { getBrandIcon, notice, tcpEmbed } from '../bot/embeds.js';
 import { fetchSendableChannel, findPanel } from '../bot/panels.js';
@@ -195,7 +196,7 @@ function setupGuide(script: ScriptConfig): string {
       `**Setting up ${script.name} · T.C.P Premium**`,
       '`1` Press **Download Premium** (Elite Supporters): your own copy arrives by DM.',
       '`2` Add it in Zen Studio and program it to a slot on your Cronus Zen.',
-      `\`3\` Load that slot. On the lock screen press **X** (**A** on Xbox) and get your code with **Generate**${env.LICENSE_CHANNEL_ID ? ` in <#${env.LICENSE_CHANNEL_ID}>` : ' on the license panel'}.`,
+      `\`3\` Load that slot. On the lock screen press **X** (**A** on Xbox) and get your code with **Generate**${licenseChannelId() ? ` in <#${licenseChannelId()}>` : ' on the license panel'}.`,
       '`4` Open the menu with **L2** + **OPTIONS** (**LT** + **Menu** on Xbox) and tune it there.',
       '',
       `Recoil or aim not right? Press **🎯 Fix my aim** in ${help}.`,

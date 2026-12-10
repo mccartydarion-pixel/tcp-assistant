@@ -10,7 +10,8 @@ import { registerCommands } from './bot/registerCommands.js';
 import { registerEvents } from './bot/events.js';
 import { SpecialIntentRouter } from './ai/specialIntentRouter.js';
 import { ConversationMemory } from './ai/conversationMemory.js';
-import { ensureLicensePanel, grantPaidDays, grantPaidUntil, refreshLicensePanel, resetCheckoutRefusal, resetDailyLimitPaid } from './license/licensePanel.js';
+import { ensureLicensePanel, grantPaidDays, grantPaidUntil, onDesksRefresh, refreshLicensePanel, resetCheckoutRefusal, resetDailyLimitPaid } from './license/licensePanel.js';
+import { ensureGameDesks } from './license/gameDesk.js';
 import { startBoostRewards } from './license/boostRewards.js';
 import { ensureEliteHub } from './premium/eliteHub.js';
 import { ensureResetChannel } from './premium/resetChannel.js';
@@ -209,10 +210,13 @@ async function start(): Promise<void> {
     grantUntil: (discordUserId, until) => grantPaidUntil(client, discordUserId, until),
     onPaid: (discordUserId, first) => onPremiumPaid(client, discordUserId, first),
     onEnded: (discordUserId) => onPremiumEnded(client, discordUserId),
-    onResetPaid: (discordUserId) => resetDailyLimitPaid(client, discordUserId),
-    canPayReset: (discordUserId) => resetCheckoutRefusal(client, discordUserId),
+    onResetPaid: (discordUserId, game) => resetDailyLimitPaid(client, discordUserId, game),
+    canPayReset: (discordUserId, game) => resetCheckoutRefusal(client, discordUserId, game),
   });
   if (paymentsConfigured()) startHttpServer(env.PORT);
+  // The status cards first, so a game's license desk goes under its card in the script channel.
+  await initScriptStatus(client);
+  onDesksRefresh((readyClient, options) => ensureGameDesks(readyClient, options));
   await ensureLicensePanel(client);
   startBoostRewards(client);
   await ensureEliteHub(client);
@@ -230,7 +234,6 @@ async function start(): Promise<void> {
   await initCasino();
   await initLfg(client);
   await initCommunities(client);
-  await initScriptStatus(client);
   await ensureSettingsPanel(client);
   await ensureBugPanel(client);
   await ensureReviewPanel(client);

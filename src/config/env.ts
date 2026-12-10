@@ -22,7 +22,10 @@ const envSchema = z.object({
   LICENSE_SECRET: z.string().optional(),
   // Each game's script has its own key, so a code for one game never unlocks another (DayZ uses LICENSE_SECRET).
   LICENSE_SECRET_BF6: z.string().optional(),
-  LICENSE_SECRET_GTAV: z.string().optional(),
+  LICENSE_SECRET_GTA5: z.string().optional(),
+  // Each game's license tools (Generate code, My license, Download Premium, the reset) live in its script channel.
+  // "false" keeps the one license channel (LICENSE_CHANNEL_ID) instead.
+  LICENSE_DESKS: z.string().default('true'),
   LICENSE_ADMIN_CHANNEL_ID: z.string().optional(),
   SETTINGS_CHANNEL_ID: z.string().optional(),
   WELCOME_CHANNEL_ID: z.string().optional(),

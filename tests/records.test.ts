@@ -143,7 +143,7 @@ for (const backend of BACKENDS) {
       at(20_000);
       await license.recordCode('u1', 22222, 4, 'bf6');
       at(30_000);
-      await license.recordCode('u3', 33333, 3, 'gtav');
+      await license.recordCode('u3', 33333, 3, 'gta5');
 
       expect(await license.hasCode('u1', 11111)).toBe(true);
       expect(await license.hasCode('u1', 11111, 'dayz')).toBe(true);

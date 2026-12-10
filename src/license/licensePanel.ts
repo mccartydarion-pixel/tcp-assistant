@@ -20,7 +20,6 @@ import {
   extendExpiry,
   parseChallenge,
   parseDays,
-  parseLicenseKey,
   tierForDaysLeft,
 } from './licenseCode.js';
 import { createLicenseStore, type LicenseStore } from './licenseStore.js';
@@ -33,12 +32,15 @@ import { ANNOUNCE_BUTTON_ID, ANNOUNCE_FLYER_BUTTON_ID } from '../owner/announcer
 import { manageButton, paymentButtons, paymentsEnabled, planButtons, priceText, renewsAutomatically, resetButton, resetPriceText, subscriptionSummary, yearlyPriceText } from '../payments/stripeBilling.js';
 import { jsonStore } from '../database/jsonStore.js';
 import { eliteRoleName, isEliteMember, premiumAvailable, premiumDownloadButton, setEliteRole } from '../premium/premium.js';
+import { DEFAULT_GAME_ID, GAMES, gameById, gameOfId, idForGame, licenseChannelId, type Game, type GameId } from '../games/registry.js';
 
 const PREFIX = 'tcp-license:';
+// Generate, its form and My license: the base ID alone is DayZ (the license and reset-code channels, the Elite hub),
+// "<base>:<game>" a game's desk in its script channel. Each game has its own key and its own daily limit.
 export const LICENSE_BUTTON_ID = `${PREFIX}generate`;
 export const LICENSE_MODAL_ID = `${PREFIX}modal`;
 export const LICENSE_INPUT_ID = `${PREFIX}number`;
-const MY_LICENCE_ID = `${PREFIX}mine`;
+export const MY_LICENCE_ID = `${PREFIX}mine`;
 // Owner panel. The member being managed travels in the custom ID after the last colon.
 export const ADMIN_USER_SELECT_ID = `${PREFIX}admin-user`;
 const ADMIN_ADD_ID = `${PREFIX}admin-add:`;
@@ -58,8 +60,32 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SHARING_WINDOW_MS = 7 * DAY_MS;
 const SHARING_ALERT_ZENS = 3;
 
-const licenseKey = parseLicenseKey(env.LICENSE_SECRET);
 let store: LicenseStore | null = null;
+
+/** For tests: use these license records instead of opening the real ones. */
+export function useLicenseStoreForTests(records: LicenseStore | null): void {
+  store = records;
+}
+
+/** Generate code for this game's desk. */
+export function generateButton(game: GameId, label = 'Generate code'): ButtonBuilder {
+  return new ButtonBuilder().setCustomId(idForGame(LICENSE_BUTTON_ID, game)).setLabel(label).setStyle(ButtonStyle.Success);
+}
+
+/** My license on this game's desk. */
+export function myLicenseButton(game: GameId): ButtonBuilder {
+  return new ButtonBuilder().setCustomId(idForGame(MY_LICENCE_ID, game)).setLabel('My license').setStyle(ButtonStyle.Secondary);
+}
+
+/** The games with a license key: the only ones codes can be made for. */
+function licensedGames(): Game[] {
+  return GAMES.filter((game) => game.hasLicenseKey);
+}
+
+/** "DayZ " before a count or limit, when other games have codes too; nothing while DayZ is the only one. */
+function gameLabel(game: Game): string {
+  return licensedGames().length > 1 ? `${game.name} ` : '';
+}
 
 export function buildLicensePanel() {
   const embed = new EmbedBuilder()
@@ -78,6 +104,9 @@ export function buildLicensePanel() {
         '',
         'Codes are for **Elite Supporters** only.',
         'Press **My license** any time to see how many days you have left.',
+        ...(gameById(DEFAULT_GAME_ID).hasDesk
+          ? ['', `**New:** every game's license tools are in its script channel too (DayZ: <#${gameById(DEFAULT_GAME_ID).scriptChannelId}>). These buttons keep working here.`]
+          : []),
         ...(paymentsEnabled()
           ? [
               '',
@@ -216,21 +245,26 @@ export async function licenceCounts(now = Date.now()): Promise<{ active: number;
   return { active: summary.active.length, expiringSoon: summary.expiringSoon.length };
 }
 
-/** Redraws the member panel, for example after a Premium upload adds Download Premium. Never posts a new one. */
+/** Redraws the member panels (the license channel's and each game's desk), for example after a Premium upload adds
+ *  Download Premium. Never posts a new one. */
 export async function refreshLicensePanel(client: Client): Promise<void> {
-  if (!env.LICENSE_CHANNEL_ID || !store) return;
-  await ensurePanel(client, env.LICENSE_CHANNEL_ID, LICENSE_BUTTON_ID, buildLicensePanel(), 'generator', { postIfMissing: false });
+  if (!store) return;
+  if (env.LICENSE_CHANNEL_ID) await ensurePanel(client, env.LICENSE_CHANNEL_ID, LICENSE_BUTTON_ID, buildLicensePanel(), 'generator', { postIfMissing: false });
+  await refreshDesks(client, { postIfMissing: false });
+}
+
+/** Posts (or refreshes) each game's license desk; set by gameDesk.ts so the two files do not import each other. */
+let refreshDesks: (client: Client, options: { postIfMissing?: boolean }) => Promise<void> = async () => {};
+export function onDesksRefresh(refresh: typeof refreshDesks): void {
+  refreshDesks = refresh;
 }
 
 export async function ensureLicensePanel(client: Client): Promise<void> {
-  if (!env.LICENSE_CHANNEL_ID) {
-    logger.info('[TCP License] LICENSE_CHANNEL_ID not set; license generator disabled.');
+  if (licensedGames().length === 0) {
+    logger.error('[TCP License ERROR] No license key is set (LICENSE_SECRET, LICENSE_SECRET_BF6, LICENSE_SECRET_GTA5), or it is malformed; license generator disabled.');
     return;
   }
-  if (!licenseKey) {
-    logger.error('[TCP License ERROR] LICENSE_SECRET is missing or malformed; license generator disabled.');
-    return;
-  }
+  if (!env.LICENSE_SECRET) logger.warn('[TCP License] LICENSE_SECRET is not set: no DayZ codes can be made.');
   try {
     const opened = createLicenseStore();
     await opened.init();
@@ -241,7 +275,7 @@ export async function ensureLicensePanel(client: Client): Promise<void> {
         ownerId: env.OWNER_USER_ID,
         trialDays: env.LICENSE_TRIAL_DAYS,
         guildId: env.DISCORD_GUILD_ID,
-        licenceChannelId: env.LICENSE_CHANNEL_ID,
+        licenceChannelId: licenseChannelId(),
         renewsAutomatically,
         canSubscribe: paymentsEnabled,
       });
@@ -254,7 +288,9 @@ export async function ensureLicensePanel(client: Client): Promise<void> {
     return;
   }
 
-  await ensurePanel(client, env.LICENSE_CHANNEL_ID, LICENSE_BUTTON_ID, buildLicensePanel(), 'generator');
+  // The one license channel, while it is still set; each game's desk is in its script channel.
+  if (env.LICENSE_CHANNEL_ID && gameById(DEFAULT_GAME_ID).hasLicenseKey) await ensurePanel(client, env.LICENSE_CHANNEL_ID, LICENSE_BUTTON_ID, buildLicensePanel(), 'generator');
+  await refreshDesks(client, {});
   if (!env.LICENSE_ADMIN_CHANNEL_ID) {
     logger.warn('[TCP License] LICENSE_ADMIN_CHANNEL_ID not set; there is no way to give members days yet.');
   } else if (!env.OWNER_USER_ID) {
@@ -270,8 +306,12 @@ async function usageSince(records: LicenseStore, userId: string, since: number):
   return Math.max(since, await records.codeUsageResetAt(userId));
 }
 
-/** When each member paid for a reset (Reset now), newest last. It clears the daily limit only, never the sharing check. */
+/** When each member paid for a reset (Reset now), newest last, per game: DayZ's under the member's ID (as before there
+ *  were other games), another game's under "<member>:<game>". It clears that game's daily limit only, never the sharing check. */
 const paidResets = jsonStore<Record<string, number | number[]>>('license.paidResets', () => ({}));
+function paidResetKey(userId: string, game: GameId): string {
+  return game === DEFAULT_GAME_ID ? userId : `${userId}:${game}`;
+}
 /** At most this many paid resets in PAID_RESET_WINDOW_MS (the owner's choice, 2026-11-16: 2 a week). */
 export const PAID_RESETS_PER_WEEK = 2;
 const PAID_RESET_WINDOW_MS = 7 * DAY_MS;
@@ -282,29 +322,30 @@ export function paidResetTimes(stored: number | number[] | undefined): number[] 
   return Number(stored) > 0 ? [Number(stored)] : [];
 }
 
-async function paidResetsOf(userId: string): Promise<number[]> {
-  return paidResetTimes((await paidResets.read().catch(() => ({}) as Record<string, number | number[]>))[userId]);
+async function paidResetsOf(userId: string, game: GameId): Promise<number[]> {
+  return paidResetTimes((await paidResets.read().catch(() => ({}) as Record<string, number | number[]>))[paidResetKey(userId, game)]);
 }
 
-/** Since when a member's codes count toward the daily limit: the last day, the owner's reset or a paid one. */
-async function dailySince(records: LicenseStore, userId: string, now: number): Promise<number> {
-  const paid = (await paidResetsOf(userId)).at(-1) ?? 0;
+/** Since when a member's codes for this game count toward its daily limit: the last day, the owner's reset or a paid one. */
+async function dailySince(records: LicenseStore, userId: string, now: number, game: GameId): Promise<number> {
+  const paid = (await paidResetsOf(userId, game)).at(-1) ?? 0;
   return Math.max(await usageSince(records, userId, now - DAY_MS), paid);
 }
 
-/** How many different Zens a member has made codes for in the sharing window (since the owner's last reset). */
-async function zensThisWeek(records: LicenseStore, userId: string, now: number): Promise<number> {
-  return (await records.listCodesSince(userId, await usageSince(records, userId, now - SHARING_WINDOW_MS))).length;
+/** How many different Zens a member has made this game's codes for in the sharing window (since the owner's last reset). */
+async function zensThisWeek(records: LicenseStore, userId: string, now: number, game: GameId): Promise<number> {
+  return (await records.listCodesSince(userId, await usageSince(records, userId, now - SHARING_WINDOW_MS), game)).length;
 }
 
-/** Why a member cannot pay for a reset right now (code sharing, or the weekly cap), or null when they can. */
-export async function paidResetRefusal(userId: string, now = Date.now()): Promise<string | null> {
+/** Why a member cannot pay for a reset of this game's limit right now (code sharing, or the weekly cap), or null when they can. */
+export async function paidResetRefusal(userId: string, game: GameId = DEFAULT_GAME_ID, now = Date.now()): Promise<string | null> {
   if (!store) return 'License records are not available right now. Try again in a minute.';
-  if ((await zensThisWeek(store, userId, now)) >= SHARING_ALERT_ZENS) return sharingBlockText();
-  const recent = (await paidResetsOf(userId)).filter((at) => now - at < PAID_RESET_WINDOW_MS);
+  if ((await zensThisWeek(store, userId, now, game)) >= SHARING_ALERT_ZENS) return sharingBlockText(game);
+  const recent = (await paidResetsOf(userId, game)).filter((at) => now - at < PAID_RESET_WINDOW_MS);
   if (recent.length >= PAID_RESETS_PER_WEEK) {
     const next = recent[0]! + PAID_RESET_WINDOW_MS;
-    return `You have used your ${PAID_RESETS_PER_WEEK} paid resets for this week; you can buy another <t:${Math.floor(next / 1000)}:R>. Your daily limit also resets by itself, free, a day after your last code.`;
+    const label = gameLabel(gameById(game));
+    return `You have used your ${PAID_RESETS_PER_WEEK} paid ${label}resets for this week; you can buy another <t:${Math.floor(next / 1000)}:R>. Your daily limit also resets by itself, free, a day after your last code.`;
   }
   return null;
 }
@@ -320,6 +361,8 @@ export interface ResetStanding {
   /** Codes made inside the daily window, and how many it allows. */
   issuedToday: number;
   maxPerDay: number;
+  /** The game the reset is for (DayZ when left out). */
+  game?: GameId;
 }
 
 /**
@@ -331,55 +374,61 @@ export function resetUselessReason(standing: ResetStanding, licenceChannelId?: s
   const panel = `the license panel${licenceChannelId ? ` in <#${licenceChannelId}>` : ''}`;
   if (!standing.isElite) return `Unlock codes are for **${standing.roleName}s** (T.C.P Premium members), so a reset would not help you yet. Press **Subscribe** on ${panel} to join. You have not been charged.`;
   if (standing.daysLeft <= 0) return `Your T.C.P Premium days have run out, so a reset would not get you a code. Press **Subscribe** on ${panel} to renew. You have not been charged.`;
-  if (standing.zens >= SHARING_ALERT_ZENS) return sharingBlockText();
+  if (standing.zens >= SHARING_ALERT_ZENS) return sharingBlockText(standing.game);
   const left = standing.maxPerDay - standing.issuedToday;
   if (left > 0) return `You do not need a reset: you can still make ${left === 1 ? 'a code' : `${left} codes`} today, **free**. Press **Generate**. You have not been charged.`;
   return null;
 }
 
-/** Asked before any reset checkout opens: why this member may not buy one now, or null when they can. */
-export async function resetCheckoutRefusal(client: Client, userId: string, now = Date.now()): Promise<string | null> {
+/** Asked before any reset checkout opens: why this member may not buy a reset of this game's limit now, or null when they can. */
+export async function resetCheckoutRefusal(client: Client, userId: string, game: GameId = DEFAULT_GAME_ID, now = Date.now()): Promise<string | null> {
   if (!store) return 'License records are not available right now. Try again in a minute.';
+  if (!gameById(game).hasLicenseKey) return `There are no ${gameById(game).name} codes yet, so there is nothing to reset. You have not been charged.`;
   const useless = resetUselessReason(
     {
       isOwner: Boolean(env.OWNER_USER_ID) && userId === env.OWNER_USER_ID,
       isElite: await isEliteMember(client, userId),
       roleName: eliteRoleName(client),
       daysLeft: daysLeft(await store.getExpiry(userId), now),
-      zens: await zensThisWeek(store, userId, now),
-      issuedToday: await store.countCodesSince(userId, await dailySince(store, userId, now)),
+      zens: await zensThisWeek(store, userId, now, game),
+      issuedToday: await store.countCodesSince(userId, await dailySince(store, userId, now, game), game),
       maxPerDay: env.LICENSE_MAX_CODES,
+      game,
     },
-    env.LICENSE_CHANNEL_ID,
+    licenseChannelId(game),
   );
-  return useless ?? paidResetRefusal(userId, now);
+  return useless ?? paidResetRefusal(userId, game, now);
 }
 
-function sharingBlockText(): string {
-  return `You have made codes for ${SHARING_ALERT_ZENS} different Zens in the last 7 days, so new codes and paid resets are paused to protect T.C.P from code sharing. Your existing codes keep working. If you really need another one, open a support ticket and the team will help.`;
+function sharingBlockText(game: GameId = DEFAULT_GAME_ID): string {
+  const label = gameLabel(gameById(game));
+  return `You have made ${label}codes for ${SHARING_ALERT_ZENS} different Zens in the last 7 days, so new ${label}codes and paid resets are paused to protect T.C.P from code sharing. Your existing codes keep working. If you really need another one, open a support ticket and the team will help.`;
 }
 
 // One log line per member per few hours, however often they press Generate while blocked.
 const blockLogged = new Map<string, number>();
 
 /**
- * A paid reset went through (Stripe): the member's daily code limit starts again from now, and they get a DM.
- * Throws when it cannot be recorded, so the payment's event is retried.
+ * A paid reset went through (Stripe): the member's daily code limit for that game starts again from now, and they
+ * get a DM. Throws when it cannot be recorded, so the payment's event is retried.
  */
-export async function resetDailyLimitPaid(client: Client, userId: string): Promise<void> {
+export async function resetDailyLimitPaid(client: Client, userId: string, game: GameId = DEFAULT_GAME_ID): Promise<void> {
+  const key = paidResetKey(userId, game);
   const thisWeek = await paidResets.update((resets, now) => {
     // Keep the last month: enough for the weekly cap.
-    const times = [...paidResetTimes(resets[userId]), now].filter((at) => now - at < 30 * DAY_MS);
-    resets[userId] = times;
+    const times = [...paidResetTimes(resets[key]), now].filter((at) => now - at < 30 * DAY_MS);
+    resets[key] = times;
     return times.filter((at) => now - at < PAID_RESET_WINDOW_MS).length;
   });
+  const { name } = gameById(game);
   // Possible only with several checkout links paid at once: the payment is honoured, and the owner sees it.
-  if (thisWeek > PAID_RESETS_PER_WEEK) logger.warn(`[TCP License] ${userId} has ${thisWeek} paid resets this week (several checkouts paid at once)`);
+  if (thisWeek > PAID_RESETS_PER_WEEK) logger.warn(`[TCP License] ${userId} has ${thisWeek} paid ${name} resets this week (several checkouts paid at once)`);
+  const channel = licenseChannelId(game);
   const user = await client.users.fetch(userId).catch(() => null);
   await user
     ?.send({
       ...notice(
-        `Your payment went through and your daily code limit is reset. Press **Generate** on the license panel${env.LICENSE_CHANNEL_ID ? ` in <#${env.LICENSE_CHANNEL_ID}>` : ''} for your new code.`,
+        `Your payment went through and your daily ${gameLabel(gameById(game))}code limit is reset. Press **Generate** on the license panel${channel ? ` in <#${channel}>` : ''} for your new code.`,
         { title: '✅ Code limit reset', tone: 'success' },
       ),
     })
@@ -426,7 +475,10 @@ async function handleAdmin(interaction: Interaction, records: LicenseStore): Pro
     const embed = new EmbedBuilder().setColor(ADMIN_COLOUR).setTimestamp();
     if (id === ADMIN_CODES_ID) {
       const codes = await records.listRecentCodes(RECENT_CODES);
-      embed.setTitle(`Recent codes (latest ${RECENT_CODES})`).setDescription(joinLines(codes.map(codeLine), 'No codes have been generated yet.'));
+      const several = licensedGames().length > 1;
+      embed
+        .setTitle(`Recent codes (latest ${RECENT_CODES})`)
+        .setDescription(joinLines(codes.map((code) => codeLine(code, several ? gameById(code.game).name : undefined)), 'No codes have been generated yet.'));
     } else {
       const summary = summarizeSubscriptions(await records.listSubscriptions(), now, env.LICENSE_TRIAL_DAYS);
       const rows = id === ADMIN_EXPIRING_ID ? summary.expiringSoon : summary.active;
@@ -447,11 +499,14 @@ async function handleAdmin(interaction: Interaction, records: LicenseStore): Pro
   if (interaction.isUserSelectMenu()) {
     const userId = interaction.values[0]!;
     const expiresAt = await records.getExpiry(userId);
-    const issuedToday = await records.countCodesSince(userId, await dailySince(records, userId, now));
+    const counts: string[] = [];
+    for (const game of licensedGames()) {
+      counts.push(`${licensedGames().length > 1 ? `${game.name} ` : ''}${await records.countCodesSince(userId, await dailySince(records, userId, now, game.id), game.id)}`);
+    }
     const embed = new EmbedBuilder()
       .setTitle('Member license')
       .setColor(ADMIN_COLOUR)
-      .setDescription(`<@${userId}>\n${describeSubscription(expiresAt, now)}\nCodes generated in the last day: ${issuedToday}`);
+      .setDescription(`<@${userId}>\n${describeSubscription(expiresAt, now)}\nCodes generated in the last day: ${counts.join(' · ')}`);
     await interaction.reply({ embeds: [embed], components: [adminButtons(userId)], ephemeral: true });
     return true;
   }
@@ -480,7 +535,7 @@ async function handleAdmin(interaction: Interaction, records: LicenseStore): Pro
     logger.info(`[TCP License] Owner reset the code usage of ${userId}`);
     await interaction.reply({
       ...notice(
-        `Code usage reset for <@${userId}>. Their daily count is back to 0, so they can generate codes again now (up to ${env.LICENSE_MAX_CODES} in the next day), and the 7-day code-sharing check starts again from now. The codes they already have keep working, and they stay in **Recent codes**. A Zen's own power-up count lives on the Zen: a new code gives it a full count.`,
+        `Code usage reset for <@${userId}>. Their daily count is back to 0${licensedGames().length > 1 ? ' for every game' : ''}, so they can generate codes again now (up to ${env.LICENSE_MAX_CODES} in the next day), and the 7-day code-sharing check starts again from now. The codes they already have keep working, and they stay in **Recent codes**. A Zen's own power-up count lives on the Zen: a new code gives it a full count.`,
         { title: 'Code usage reset', tone: 'success' },
       ),
       ephemeral: true,
@@ -556,18 +611,18 @@ function eliteOnlyReply(client: Client) {
  * Tells the owner when a member has made codes for several different Zens in a week: a sign they are
  * handing codes to friends. Every new number after the limit is flagged again. Never throws.
  */
-async function flagSharing(client: Client, records: LicenseStore, userId: string, now: number): Promise<void> {
+async function flagSharing(client: Client, records: LicenseStore, userId: string, now: number, game: Game): Promise<void> {
   if (!env.LOG_CHANNEL_ID) return;
   try {
-    const codes = await records.listCodesSince(userId, await usageSince(records, userId, now - SHARING_WINDOW_MS));
+    const codes = await records.listCodesSince(userId, await usageSince(records, userId, now - SHARING_WINDOW_MS), game.id);
     if (codes.length < SHARING_ALERT_ZENS) return;
-    logger.warn(`[TCP License] ${userId} has made codes for ${codes.length} different Zens in 7 days`);
+    logger.warn(`[TCP License] ${userId} has made ${game.name} codes for ${codes.length} different Zens in 7 days`);
     const channel = await client.channels.fetch(env.LOG_CHANNEL_ID);
     if (!channel || !channel.isTextBased() || !('send' in channel)) return;
     const numbers = codes.map((code) => `\`${code.challenge}\` <t:${Math.floor(code.createdAt / 1000)}:R>`).join('\n');
     await channel.send({
       ...notice(
-        `<@${userId}> has generated codes for **${codes.length} different Zens** in the last 7 days. One player rarely needs more than one or two, so they may be sharing codes.\n\n${numbers}\n\nUse **End access** on the owner panel if they are.`,
+        `<@${userId}> has generated ${gameLabel(game)}codes for **${codes.length} different Zens** in the last 7 days. One player rarely needs more than one or two, so they may be sharing codes.\n\n${numbers}\n\nUse **End access** on the owner panel if they are.`,
         { title: 'Possible code sharing', tone: 'warning' },
       ),
       allowedMentions: { parse: [] },
@@ -598,17 +653,19 @@ async function grantMemberRole(interaction: Interaction, userId: string): Promis
  * A member's licence as an embed: days left, power-ups a new code would get, codes used. For the My licence
  * button and for licence tickets. Null when the licence records are not open.
  */
-export async function memberLicenceEmbed(userId: string, heading: string): Promise<EmbedBuilder | null> {
+export async function memberLicenceEmbed(userId: string, heading: string, game: GameId = DEFAULT_GAME_ID): Promise<EmbedBuilder | null> {
   if (!store) return null;
   const now = Date.now();
   const subscription = await store.getSubscription(userId);
+  const label = gameLabel(gameById(game));
   const summary = describeMemberLicence({
     expiresAt: subscription?.expiresAt ?? null,
     hadTrial: subscription?.trialGrantedAt != null,
     onTrial: subscription !== null && isOnTrial(subscription, env.LICENSE_TRIAL_DAYS),
-    codesToday: await store.countCodesSince(userId, await dailySince(store, userId, now)),
+    codesToday: await store.countCodesSince(userId, await dailySince(store, userId, now, game), game),
     maxPerDay: env.LICENSE_MAX_CODES,
-    latest: await store.latestCodeFor(userId),
+    latest: await store.latestCodeFor(userId, game),
+    codesLabel: label,
     now,
     isOwner: Boolean(env.OWNER_USER_ID) && userId === env.OWNER_USER_ID,
     renewHint: renewHint(),
@@ -617,7 +674,7 @@ export async function memberLicenceEmbed(userId: string, heading: string): Promi
   const payment = await subscriptionSummary(userId);
   return new EmbedBuilder()
     .setTitle(`${heading}: ${summary.title}`)
-    .setColor(summary.active ? PANEL_COLOUR : 0x868e96)
+    .setColor(summary.active ? (game === DEFAULT_GAME_ID ? PANEL_COLOUR : gameById(game).colour) : 0x868e96)
     .setDescription([...summary.lines, ...(payment ? ['', `**Subscription:** ${payment}`] : [])].join('\n'));
 }
 
@@ -626,15 +683,16 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
   if (!interaction.isButton() && !interaction.isModalSubmit() && !interaction.isUserSelectMenu()) return false;
   if (!interaction.customId.startsWith(PREFIX)) return false;
 
-  if (!licenseKey || !store) {
+  if (!store) {
     await interaction.reply({ ...notice('The license generator is not set up yet. Please let the owner know.', { tone: 'muted' }), ephemeral: true });
     return true;
   }
   if (await handleAdmin(interaction, store)) return true;
 
-  if (interaction.isButton() && interaction.customId === MY_LICENCE_ID) {
+  const mine = interaction.isButton() ? gameOfId(interaction.customId, MY_LICENCE_ID) : null;
+  if (mine && interaction.isButton()) {
     await interaction.deferReply({ ephemeral: true });
-    const embed = await memberLicenceEmbed(interaction.user.id, 'Your license');
+    const embed = await memberLicenceEmbed(interaction.user.id, mine === DEFAULT_GAME_ID && licensedGames().length <= 1 ? 'Your license' : `Your ${gameById(mine).name} license`, mine);
     const payments = paymentButtons();
     await interaction.editReply({
       embeds: embed ? [embed] : notice('The license generator is not set up yet.', { tone: 'muted' }).embeds,
@@ -643,7 +701,13 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
     return true;
   }
 
-  if (interaction.isButton() && interaction.customId === LICENSE_BUTTON_ID) {
+  const pressed = interaction.isButton() ? gameOfId(interaction.customId, LICENSE_BUTTON_ID) : null;
+  if (pressed && interaction.isButton()) {
+    const game = gameById(pressed);
+    if (!game.hasLicenseKey) {
+      await interaction.reply({ ...notice(`${game.name} codes are not available yet. Watch this channel: they open with the ${game.name} release.`, { tone: 'muted' }), ephemeral: true });
+      return true;
+    }
     if (!(await mayGenerate(interaction.client, interaction.user.id))) {
       await interaction.reply({ ...eliteOnlyReply(interaction.client), ephemeral: true });
       return true;
@@ -657,14 +721,22 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
       .setMaxLength(7)
       .setRequired(true);
     const modal = new ModalBuilder()
-      .setCustomId(LICENSE_MODAL_ID)
-      .setTitle('T.C.P. License')
+      // The form carries the game the same way the button did.
+      .setCustomId(interaction.customId === LICENSE_BUTTON_ID ? LICENSE_MODAL_ID : idForGame(LICENSE_MODAL_ID, pressed))
+      .setTitle(pressed === DEFAULT_GAME_ID ? 'T.C.P. License' : `T.C.P. ${game.name} License`)
       .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
     await interaction.showModal(modal);
     return true;
   }
 
-  if (!interaction.isModalSubmit() || interaction.customId !== LICENSE_MODAL_ID) return false;
+  const formGame = interaction.isModalSubmit() ? gameOfId(interaction.customId, LICENSE_MODAL_ID) : null;
+  if (!interaction.isModalSubmit() || !formGame) return false;
+  const game = gameById(formGame);
+  const licenseKey = game.licenseKey();
+  if (!licenseKey) {
+    await interaction.reply({ ...notice(`${game.name} codes are not available yet.`, { tone: 'muted' }), ephemeral: true });
+    return true;
+  }
 
   const challenge = parseChallenge(interaction.fields.getTextInputValue(LICENSE_INPUT_ID));
   if (challenge === null) {
@@ -708,12 +780,12 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
   // Mark them as a licensed member in the server.
   await grantMemberRole(interaction, userId);
 
-  const alreadyIssued = await store.hasCode(userId, challenge);
+  const alreadyIssued = await store.hasCode(userId, challenge, game.id);
 
-  // Codes for 3 different Zens in 7 days: no code for another Zen (the same Zen's code can still be sent again).
-  if (!alreadyIssued && !isOwner && (await zensThisWeek(store, userId, now)) >= SHARING_ALERT_ZENS) {
-    logger.info(`[TCP License] Refused ${userId}: codes for ${SHARING_ALERT_ZENS}+ Zens this week`);
-    await interaction.editReply(notice(sharingBlockText(), { title: 'New codes paused', tone: 'warning' }));
+  // Codes for 3 different Zens in 7 days (per game): no code for another Zen (the same Zen's code can still be sent again).
+  if (!alreadyIssued && !isOwner && (await zensThisWeek(store, userId, now, game.id)) >= SHARING_ALERT_ZENS) {
+    logger.info(`[TCP License] Refused ${userId}: ${game.name} codes for ${SHARING_ALERT_ZENS}+ Zens this week`);
+    await interaction.editReply(notice(sharingBlockText(game.id), { title: 'New codes paused', tone: 'warning' }));
     if (env.LOG_CHANNEL_ID && now - (blockLogged.get(userId) ?? 0) > 6 * 60 * 60 * 1000) {
       blockLogged.set(userId, now);
       const channel = await interaction.client.channels.fetch(env.LOG_CHANNEL_ID).catch(() => null);
@@ -721,7 +793,7 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
         await channel
           .send({
             ...notice(
-              `<@${userId}> tried to make a code for another Zen (number \`${challenge}\`) after codes for ${SHARING_ALERT_ZENS} different Zens in 7 days, and was refused. Paid resets are paused for them too. If it is genuine, **Reset code usage** on the owner panel lifts it.`,
+              `<@${userId}> tried to make a ${gameLabel(game)}code for another Zen (number \`${challenge}\`) after codes for ${SHARING_ALERT_ZENS} different Zens in 7 days, and was refused. Paid resets are paused for them too. If it is genuine, **Reset code usage** on the owner panel lifts it.`,
               { title: '🛑 Code sharing blocked', tone: 'danger' },
             ),
             allowedMentions: { parse: [] },
@@ -732,13 +804,14 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
     return true;
   }
 
-  const issuedToday = await store.countCodesSince(userId, await dailySince(store, userId, now));
+  const issuedToday = await store.countCodesSince(userId, await dailySince(store, userId, now, game.id), game.id);
   const decision = decideLicense({ alreadyIssued, issuedToday, maxPerDay: env.LICENSE_MAX_CODES, isOwner });
   if (decision === 'LIMIT') {
-    logger.info(`[TCP License] Daily limit reached for ${userId}`);
-    const refusal = isOwner ? null : await paidResetRefusal(userId, now);
-    const reset = refusal ? null : resetButton();
-    const limit = `You have generated ${issuedToday} code${issuedToday === 1 ? '' : 's'} in the last day, which is the limit.`;
+    logger.info(`[TCP License] Daily ${game.name} limit reached for ${userId}`);
+    const refusal = isOwner ? null : await paidResetRefusal(userId, game.id, now);
+    // The legacy form keeps the legacy reset button; a desk's form gets its game's.
+    const reset = refusal ? null : resetButton(interaction.customId === LICENSE_MODAL_ID ? undefined : game.id);
+    const limit = `You have generated ${issuedToday} ${gameLabel(game)}code${issuedToday === 1 ? '' : 's'} in the last day, which is the limit.`;
     await interaction.editReply({
       ...notice(
         reset
@@ -752,13 +825,13 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
     });
     return true;
   }
-  if (decision === 'ISSUE') await store.recordCode(userId, challenge, tier);
-  if (decision === 'ISSUE' && !isOwner) await flagSharing(interaction.client, store, userId, now);
+  if (decision === 'ISSUE') await store.recordCode(userId, challenge, tier, game.id);
+  if (decision === 'ISSUE' && !isOwner) await flagSharing(interaction.client, store, userId, now, game);
 
   const code = computeLicenseCode(challenge, licenseKey, tier);
   const embed = new EmbedBuilder()
-    .setTitle('Your T.C.P. license code')
-    .setColor(PANEL_COLOUR)
+    .setTitle(game.id === DEFAULT_GAME_ID ? 'Your T.C.P. license code' : `Your T.C.P. ${game.name} license code`)
+    .setColor(game.id === DEFAULT_GAME_ID ? PANEL_COLOUR : game.colour)
     .addFields(
       { name: 'Your number', value: `\`${challenge}\``, inline: true },
       { name: 'Your code', value: `\`${code}\``, inline: true },
@@ -768,18 +841,19 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
         'Enter the code on your Zen: Up/Down changes a digit, Left/Right moves along, X confirms (A on an Xbox controller).',
         '',
         `This code lasts **${TIER_USES[tier]} power-ups** of the script. After that the Zen shows a new number; come back and press **Generate** again.`,
+        ...(game.id === DEFAULT_GAME_ID ? [] : ['', `It only unlocks the ${game.name} script.`]),
       ].join('\n'),
     )
     .setFooter({ text: isOwner ? 'Owner' : `Subscription: ${days} day${days === 1 ? '' : 's'} left` });
   await interaction.editReply({ embeds: [embed] });
-  logger.info(`[TCP License] ${decision === 'REISSUE' ? 'Re-sent' : 'Issued'} tier ${tier} code to ${userId} for number ${challenge}`);
+  logger.info(`[TCP License] ${decision === 'REISSUE' ? 'Re-sent' : 'Issued'} tier ${tier} ${game.name} code to ${userId} for number ${challenge}`);
 
   if (decision === 'ISSUE' && env.LOG_CHANNEL_ID) {
     try {
       const logChannel = await interaction.client.channels.fetch(env.LOG_CHANNEL_ID);
       if (logChannel && logChannel.isTextBased() && 'send' in logChannel) {
         await logChannel.send({
-          ...notice(`License generated by <@${userId}> for number \`${challenge}\`: ${TIER_USES[tier]} power-ups, ${isOwner ? 'owner' : `${days} days left`}.`, {
+          ...notice(`${game.name} license generated by <@${userId}> for number \`${challenge}\`: ${TIER_USES[tier]} power-ups, ${isOwner ? 'owner' : `${days} days left`}.`, {
             tone: 'success',
           }),
           allowedMentions: { parse: [] },

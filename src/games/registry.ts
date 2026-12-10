@@ -1,15 +1,17 @@
 import { env } from '../config/env.js';
 import { computeLicenseCode, parseLicenseKey, type LicenseKey, type LicenseTier } from '../license/licenseCode.js';
+import { scriptOf } from '../scripts/scriptStatusRules.js';
 
 /**
  * Every game T.C.P has a script for. One Premium membership covers them all; each game's script has its own
- * license key, so a code made for one game never unlocks another. To add a game, add it here.
+ * license key, so a code made for one game never unlocks another. A game's license tools live in its script
+ * channel (the one its status card is in). To add a game, add it here and to SCRIPTS in scriptStatusRules.ts.
  */
-export type GameId = 'dayz' | 'bf6' | 'gtav';
+export type GameId = 'dayz' | 'bf6' | 'gta5';
 
 export class Game {
   constructor(
-    /** Stored with every code and Premium file; never change it once used. */
+    /** Stored with every code and Premium file, and in button IDs: never change it once used. */
     readonly id: GameId,
     readonly name: string,
     /** The game's colour on its cards. */
@@ -37,6 +39,16 @@ export class Game {
   get premiumFileKey(): string {
     return this.id === DEFAULT_GAME_ID ? 'release' : `release:${this.id}`;
   }
+
+  /** The game's script channel, where its status card and license tools are. */
+  get scriptChannelId(): string | undefined {
+    return scriptOf(this.id)?.channelId;
+  }
+
+  /** Whether this game's license tools are posted in its script channel: desks on, a key, and a channel. */
+  get hasDesk(): boolean {
+    return desksEnabled() && this.hasLicenseKey && Boolean(this.scriptChannelId);
+  }
 }
 
 /** The game every record made before there were other games belongs to. */
@@ -45,7 +57,7 @@ export const DEFAULT_GAME_ID: GameId = 'dayz';
 export const GAMES: readonly Game[] = [
   new Game('dayz', 'DayZ', 0xe8352b, () => env.LICENSE_SECRET),
   new Game('bf6', 'Battlefield 6', 0x4c9bff, () => env.LICENSE_SECRET_BF6),
-  new Game('gtav', 'GTA V', 0x57c84d, () => env.LICENSE_SECRET_GTAV),
+  new Game('gta5', 'GTA V', 0x57c84d, () => env.LICENSE_SECRET_GTA5),
 ];
 
 export function isGameId(value: string): value is GameId {
@@ -60,4 +72,37 @@ export function gameById(id: GameId): Game {
 
 export function defaultGame(): Game {
   return gameById(DEFAULT_GAME_ID);
+}
+
+/** Whether each game's license tools live in its script channel (LICENSE_DESKS, on unless "false"). */
+export function desksEnabled(): boolean {
+  return env.LICENSE_DESKS !== 'false';
+}
+
+/**
+ * Where a member is sent to press Generate for this game; every message that sends members to their code links
+ * here. For DayZ, the one license channel while LICENSE_CHANNEL_ID is still set (everyone can see it, and its
+ * panel keeps working); otherwise the game's script channel, when it has a desk there. A script channel is seen
+ * only by members who joined that game's community.
+ */
+export function licenseChannelId(game: GameId = DEFAULT_GAME_ID): string | undefined {
+  if (game === DEFAULT_GAME_ID && env.LICENSE_CHANNEL_ID) return env.LICENSE_CHANNEL_ID;
+  const found = gameById(game);
+  return found.hasDesk ? found.scriptChannelId : undefined;
+}
+
+/**
+ * The game a button ID is for: the base ID alone is DayZ (the buttons from before there were other games),
+ * "<base>:<game>" that game. Null when the ID is not this button's, or names no game.
+ */
+export function gameOfId(customId: string, base: string): GameId | null {
+  if (customId === base) return DEFAULT_GAME_ID;
+  if (!customId.startsWith(`${base}:`)) return null;
+  const game = customId.slice(base.length + 1);
+  return isGameId(game) ? game : null;
+}
+
+/** The button ID for this game: "<base>:<game>". */
+export function idForGame(base: string, game: GameId): string {
+  return `${base}:${game}`;
 }

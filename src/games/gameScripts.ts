@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Client, type Interaction } from 'discord.js';
 import { env } from '../config/env.js';
+import { licenseChannelId } from './registry.js';
 import { logger } from '../utils/logger.js';
 import { fetchSendableChannel, findPanel } from '../bot/panels.js';
 import { notice } from '../bot/embeds.js';
@@ -140,7 +141,7 @@ export async function handleGameInteraction(interaction: Interaction): Promise<b
     return true;
   }
   // The guide's first line is its heading; it becomes the embed's title.
-  const [heading = '', ...steps] = installGuide(game, { licence: env.LICENSE_CHANNEL_ID, bugs: env.BUG_REPORT_CHANNEL_ID }).split('\n');
+  const [heading = '', ...steps] = installGuide(game, { licence: licenseChannelId(), bugs: env.BUG_REPORT_CHANNEL_ID }).split('\n');
   await interaction.reply({ ...notice(steps.join('\n'), { title: heading.replace(/\*\*/g, '') }), ephemeral: true });
   return true;
 }

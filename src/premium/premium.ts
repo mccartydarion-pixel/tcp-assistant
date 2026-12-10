@@ -12,6 +12,7 @@ import {
   type TextChannel,
 } from 'discord.js';
 import { env } from '../config/env.js';
+import { licenseChannelId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { fetchSendableChannel } from '../bot/panels.js';
 import { notice, tcpEmbed, type Tone } from '../bot/embeds.js';
@@ -301,7 +302,7 @@ async function welcomeElite(client: Client, discordUserId: string, first: boolea
     if (current) {
       try {
         const user = member?.user ?? (await client.users.fetch(discordUserId));
-        await user.send(premiumFileMessage(await personalCopy(discordUserId), env.LICENSE_CHANNEL_ID));
+        await user.send(premiumFileMessage(await personalCopy(discordUserId), licenseChannelId()));
         delivered = true;
         result.scriptSent = true;
       } catch (error) {
@@ -322,7 +323,7 @@ async function welcomeElite(client: Client, discordUserId: string, first: boolea
     const channel = eliteWelcomeChannel(guild);
     if (channel && member) {
       result.welcomePosted = await channel
-        .send(eliteWelcomeMessage({ id: member.id, displayName: member.displayName, avatarURL: member.displayAvatarURL() }, role?.name ?? null, env.LICENSE_CHANNEL_ID))
+        .send(eliteWelcomeMessage({ id: member.id, displayName: member.displayName, avatarURL: member.displayAvatarURL() }, role?.name ?? null, licenseChannelId()))
         .then(() => true)
         .catch((error: unknown) => {
           logger.warn({ err: error }, '[TCP Premium] Could not post in the elite welcome channel');
@@ -421,7 +422,7 @@ export async function handlePremiumInteraction(interaction: Interaction): Promis
     await interaction.editReply(notice('Your copy could not be prepared just now. Please try again in a minute.', { tone: 'danger' }));
     return true;
   }
-  const message = premiumFileMessage(copy, env.LICENSE_CHANNEL_ID);
+  const message = premiumFileMessage(copy, licenseChannelId());
   const news = whatsNewEmbed(latestNotes);
   await interaction.editReply(news ? { ...message, embeds: [news, ...message.embeds] } : message);
   logger.info(`[TCP Premium] ${interaction.user.id} downloaded ${current.fileName}`);

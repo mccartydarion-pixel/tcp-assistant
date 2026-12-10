@@ -6,7 +6,7 @@ process.env.DISCORD_CLIENT_ID ??= 'test-client';
 process.env.DISCORD_GUILD_ID ??= 'test-guild';
 process.env.LICENSE_SECRET = '1234,5678,2345,6789,3456,7890';
 process.env.LICENSE_SECRET_BF6 = '4321,8765,5432,9876,6543,1098';
-delete process.env.LICENSE_SECRET_GTAV;
+delete process.env.LICENSE_SECRET_GTA5;
 const { GAMES, DEFAULT_GAME_ID, defaultGame, gameById, isGameId } = await import('../src/games/registry.js');
 const { computeLicenseCode, parseLicenseKey } = await import('../src/license/licenseCode.js');
 
@@ -15,7 +15,7 @@ describe('the games', () => {
     expect(GAMES.map((game) => [game.id, game.name])).toEqual([
       ['dayz', 'DayZ'],
       ['bf6', 'Battlefield 6'],
-      ['gtav', 'GTA V'],
+      ['gta5', 'GTA V'],
     ]);
     expect(DEFAULT_GAME_ID).toBe('dayz');
     expect(defaultGame().name).toBe('DayZ');
@@ -31,11 +31,11 @@ describe('the games', () => {
     expect(bf6.codeFor(54256, 5)).toBe(computeLicenseCode(54256, parseLicenseKey(process.env.LICENSE_SECRET_BF6)!, 5));
     expect(bf6.codeFor(54256, 5)).not.toBe(dayz.codeFor(54256, 5));
     // No key set: no codes for that game.
-    expect(gameById('gtav').hasLicenseKey).toBe(false);
-    expect(gameById('gtav').codeFor(54256, 5)).toBeNull();
+    expect(gameById('gta5').hasLicenseKey).toBe(false);
+    expect(gameById('gta5').codeFor(54256, 5)).toBeNull();
   });
 
   it('keeps DayZ Premium file where it always was, and each other game in its own place', () => {
-    expect(GAMES.map((game) => game.premiumFileKey)).toEqual(['release', 'release:bf6', 'release:gtav']);
+    expect(GAMES.map((game) => game.premiumFileKey)).toEqual(['release', 'release:bf6', 'release:gta5']);
   });
 });

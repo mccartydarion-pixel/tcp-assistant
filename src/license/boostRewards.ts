@@ -1,5 +1,6 @@
 import { MessageType, type Client, type GuildMember, type Message, type PartialGuildMember } from 'discord.js';
 import { env } from '../config/env.js';
+import { licenseChannelId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { tcpEmbed, type Tone } from '../bot/embeds.js';
 import { fetchSendableChannel } from '../bot/panels.js';
@@ -50,7 +51,8 @@ export function boostRewardText(expiresAt: number, licenceLink?: string): { titl
 }
 
 function licenceLink(): string | undefined {
-  return env.LICENSE_CHANNEL_ID ? `https://discord.com/channels/${env.DISCORD_GUILD_ID}/${env.LICENSE_CHANNEL_ID}` : undefined;
+  const channel = licenseChannelId();
+  return channel ? `https://discord.com/channels/${env.DISCORD_GUILD_ID}/${channel}` : undefined;
 }
 
 async function ownerLog(client: Client, title: string, description: string, tone: Tone): Promise<void> {

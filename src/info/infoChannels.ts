@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { PermissionFlagsBits, type APIEmbed, type Client, type EmbedBuilder, type Message } from 'discord.js';
 import { env } from '../config/env.js';
+import { licenseChannelId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { getBrandIcon, tcpEmbed, type EmbedOptions } from '../bot/embeds.js';
 import { fetchSendableChannel } from '../bot/panels.js';
@@ -65,7 +66,7 @@ export function infoLinks(): InfoLinks {
     help: env.HELP_CHANNEL_ID || undefined,
     // The ticket panel sits in the help channel unless it has its own.
     tickets: env.TICKET_PANEL_CHANNEL_ID || env.HELP_CHANNEL_ID || undefined,
-    licence: env.LICENSE_CHANNEL_ID || undefined,
+    licence: licenseChannelId() || undefined,
     dayz: GAME_SCRIPTS.find((game) => game.key === 'dayz')?.channelId,
     bugs: env.BUG_REPORT_CHANNEL_ID || undefined,
   };

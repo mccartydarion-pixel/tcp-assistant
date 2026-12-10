@@ -5,7 +5,7 @@ process.env.DISCORD_TOKEN ??= 'test-token';
 process.env.DISCORD_CLIENT_ID ??= 'test-client';
 process.env.DISCORD_GUILD_ID ??= 'test-guild';
 
-const { communityName, isCommunityCategory, isPickerChannelName } = await import('../src/communities/communities.js');
+const { communityName, isCommunityCategory, isPickerChannelName, isScriptChannelName } = await import('../src/communities/communities.js');
 const { plainName } = await import('../src/utils/names.js');
 const { withChannelLinks } = await import('../src/announcements/announcements.js');
 
@@ -22,6 +22,15 @@ describe('game communities', () => {
     expect(isCommunityCategory(['· LFG', '· Chat', '· Script'])).toBe(true);
     expect(isCommunityCategory(['・lfg', '・chat'])).toBe(false);
     expect(isCommunityCategory(['tickets', 'transcripts'])).toBe(false);
+  });
+
+  it('knows each community’s Script channel, which Elite Supporters always see', () => {
+    expect(isScriptChannelName('・script')).toBe(true);
+    expect(isScriptChannelName('📜・dayz-script')).toBe(true);
+    expect(isScriptChannelName('· Script')).toBe(true);
+    expect(isScriptChannelName('・lfg')).toBe(false);
+    expect(isScriptChannelName('・chat')).toBe(false);
+    expect(isScriptChannelName('・clips')).toBe(false);
   });
 
   it('finds the picker channel by name', () => {

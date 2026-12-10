@@ -1,19 +1,23 @@
 import { TIER_USES, daysLeft, tierForDaysLeft } from './licenseCode.js';
 import type { CodeRecord } from './licenseStore.js';
 
+type CodeSummary = Pick<CodeRecord, 'challenge' | 'createdAt'>;
+
 export interface MemberLicenceInput {
   expiresAt: number | null;
   hadTrial: boolean;
   onTrial: boolean;
   codesToday: number;
   maxPerDay: number;
-  latest: CodeRecord | null;
+  latest: CodeSummary | null;
   now: number;
   isOwner: boolean;
   /** How to renew, for an ended subscription. Defaults to opening a ticket. */
   renewHint?: string;
   /** How to join, for a member who has never had days. Defaults to opening a ticket. */
   joinHint?: string;
+  /** "Battlefield 6 " before "codes" when the counts are one game's of several; empty or left out: plain "Codes". */
+  codesLabel?: string;
 }
 
 /** What the "My licence" button tells a member about their own subscription. */
@@ -39,7 +43,7 @@ export function describeMemberLicence(input: MemberLicenceInput): { title: strin
   const lines = [
     `**${days} day${days === 1 ? '' : 's'}** left (ends <t:${Math.floor(input.expiresAt / 1000)}:D>)`,
     tier ? `A code generated now lasts **${TIER_USES[tier]} power-ups**.` : '',
-    `Codes generated in the last day: **${input.codesToday} of ${input.maxPerDay}**`,
+    `${input.codesLabel ? `${input.codesLabel}codes` : 'Codes'} generated in the last day: **${input.codesToday} of ${input.maxPerDay}**`,
     input.latest
       ? `Last code: number \`${input.latest.challenge}\`, <t:${Math.floor(input.latest.createdAt / 1000)}:R>`
       : 'You have not generated a code yet.',

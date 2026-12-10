@@ -11,6 +11,7 @@ import {
   type Role,
 } from 'discord.js';
 import { env } from '../config/env.js';
+import { licenseChannelId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { pickerChannelOf } from '../communities/communities.js';
 import { ensurePanel, fetchSendableChannel } from '../bot/panels.js';
@@ -62,7 +63,7 @@ export interface WelcomeChannels {
 
 export function welcomeChannels(): WelcomeChannels {
   return {
-    licence: env.LICENSE_CHANNEL_ID,
+    licence: licenseChannelId(),
     download: env.DOWNLOAD_CHANNEL_ID,
     games: GAME_SCRIPTS.map((script) => ({ game: script.game, channelId: script.channelId })),
     settings: env.SETTINGS_CHANNEL_ID,

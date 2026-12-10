@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ChannelType, type Client, type TextChannel } from 'discord.js';
 import { env } from '../config/env.js';
+import { licenseChannelId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { fetchSendableChannel } from '../bot/panels.js';
 import { tcpEmbed, type Tone } from '../bot/embeds.js';
@@ -82,7 +83,7 @@ export async function announceRelease(client: Client, release: ReleaseInfo): Pro
   const closed: string[] = [];
   for (const member of recipients) {
     try {
-      const message = premiumFileMessage(await personalCopy(member.id), env.LICENSE_CHANNEL_ID);
+      const message = premiumFileMessage(await personalCopy(member.id), licenseChannelId());
       await member.send({
         ...message,
         embeds: [tcpEmbed({ title: '🚀 New T.C.P Premium build', tone: 'success', description: 'Your own copy of the new build is attached.' }), ...(news ? [news] : []), ...message.embeds],

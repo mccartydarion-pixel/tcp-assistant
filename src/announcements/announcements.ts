@@ -2,6 +2,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ChatInputCommandInteraction, Client } from 'discord.js';
 import { env } from '../config/env.js';
+import { licenseChannelId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { fetchSendableChannel } from '../bot/panels.js';
 import { notice, tcpEmbed } from '../bot/embeds.js';
@@ -28,7 +29,7 @@ let running: Promise<unknown> = Promise.resolve();
  * community picker channel (found by name, so a rename never breaks it), or plain words when there is none.
  */
 export function withChannelLinks(queue: readonly QueuedAnnouncement[], links: { communities: string | null; license?: string | null; reset?: string | null }): QueuedAnnouncement[] {
-  // {license} is the license panel's channel (LICENSE_CHANNEL_ID), {reset} the reset-code channel (resetChannel.ts).
+  // {license} is where DayZ's license tools are (its script channel's desk, or LICENSE_CHANNEL_ID), {reset} the reset-code channel (resetChannel.ts).
   const fill = (text: string) =>
     text
       .replace(/\{communities\}/g, links.communities ? `<#${links.communities}>` : 'the communities channel')
@@ -44,7 +45,7 @@ export function withChannelLinks(queue: readonly QueuedAnnouncement[], links: { 
 function linkedQueue(client: Client): QueuedAnnouncement[] {
   return withChannelLinks(ANNOUNCEMENT_QUEUE, {
     communities: pickerChannelOf(client.guilds.cache.get(env.DISCORD_GUILD_ID))?.id ?? null,
-    license: env.LICENSE_CHANNEL_ID ?? null,
+    license: licenseChannelId() ?? null,
     reset: resetChannelOf(client.guilds.cache.get(env.DISCORD_GUILD_ID))?.id ?? null,
   });
 }

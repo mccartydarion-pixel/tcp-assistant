@@ -34,9 +34,10 @@ export function subscriptionLine(row: SubscriptionRecord, now: number, trialDays
   return `<@${row.discordUserId}> · ${days} day${days === 1 ? '' : 's'} left${trial}`;
 }
 
-export function codeLine(row: CodeRecord): string {
+/** One code in Recent codes; `game` names its game when there is more than one (left out: nothing is shown). */
+export function codeLine(row: Pick<CodeRecord, 'discordUserId' | 'challenge' | 'tier' | 'createdAt'>, game?: string): string {
   const uses = TIER_USES[row.tier as LicenseTier] ?? '?';
-  return `<@${row.discordUserId}> · \`${row.challenge}\` · ${uses} power-ups · <t:${Math.floor(row.createdAt / 1000)}:R>`;
+  return `<@${row.discordUserId}> · ${game ? `${game} · ` : ''}\`${row.challenge}\` · ${uses} power-ups · <t:${Math.floor(row.createdAt / 1000)}:R>`;
 }
 
 /** Lines joined for an embed, cut off with a count of the rest when they would not fit. */

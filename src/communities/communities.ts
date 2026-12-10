@@ -21,13 +21,16 @@ import { ensurePanel } from '../bot/panels.js';
 import { staffRoles } from '../bot/staff.js';
 import { jsonStore } from '../database/jsonStore.js';
 import { squadsStore } from '../lfg/lfgStore.js';
+import { eliteRole } from '../premium/premium.js';
 
 // Game communities: one server category per script, each with its own LFG, Chat, Script and Clips channels.
 // A category is a community when it has a channel with "lfg" and one with "script" in its name, so a new game
 // shows up by itself. Each community has a role (made by the bot, named after the game); the panel in the
 // channel with "communities" in its name lets members join and leave. A community's category (and every
 // channel in it, except Squad Finder's private squad channels) is visible only to its role, the team and the
-// bot. Nothing is hidden until that panel exists, so nobody is ever locked out with no way to pick.
+// bot; its Script channel also to Elite Supporters, since one Premium covers every game and each game's license
+// desk is in its Script channel. Nothing is hidden until that panel exists, so nobody is ever locked out with no
+// way to pick.
 
 const PREFIX = 'tcp-com:';
 const MINE_ID = `${PREFIX}mine`;
@@ -52,6 +55,9 @@ export function isCommunityCategory(channelNames: string[]): boolean {
 export const isPickerChannelName = (name: string) => /communit/i.test(plainName(name));
 const isLfgName = (name: string) => /lfg/i.test(plainName(name));
 const isSquadName = (name: string) => /squad/i.test(plainName(name));
+
+/** A community's Script channel (its status card and license desk): Elite Supporters see it whether they joined or not. */
+export const isScriptChannelName = (name: string) => /script/i.test(plainName(name));
 
 /** "・lfg" → "LFG"-ish display: the channel's name without its decoration. */
 const channelLabel = (name: string) => communityName(name.replace(/[-_]+/g, ' '));
@@ -112,19 +118,24 @@ async function discover(guild: Guild): Promise<CommunityInfo[]> {
 // ---- hiding ---------------------------------------------------------------------------------------------------
 
 /** Sets one View Channel overwrite when it is not already so; every other permission in it is kept. */
-async function setView(channel: CategoryChannel | GuildBasedChannel, targetId: string, allow: boolean): Promise<boolean> {
+async function setView(channel: CategoryChannel | GuildBasedChannel, targetId: string, allow: boolean, reason = 'T.C.P communities: visible to the community role only'): Promise<boolean> {
   if (!('permissionOverwrites' in channel)) return false;
   const current = channel.permissionOverwrites.cache.get(targetId);
   const already = allow ? current?.allow.has(PermissionFlagsBits.ViewChannel) : current?.deny.has(PermissionFlagsBits.ViewChannel);
   if (already) return false;
-  await channel.permissionOverwrites.edit(targetId, { ViewChannel: allow }, { reason: 'T.C.P communities: visible to the community role only' });
+  await channel.permissionOverwrites.edit(targetId, { ViewChannel: allow }, { reason });
   return true;
 }
 
-/** The category and its channels: the role, the team and the bot can see them; everyone else cannot. Squad channels are left alone. */
+/**
+ * The category and its channels: the role, the team and the bot can see them; everyone else cannot. Squad channels
+ * are left alone. The Script channel is also allowed to the Elite role (when it is set up), so every Elite Supporter
+ * reaches every game's license desk without joining its community.
+ */
 async function hideCommunity(guild: Guild, community: CommunityInfo, squadChannels: Set<string>): Promise<number> {
   const botId = guild.client.user.id;
   const allowed = [community.role.id, botId, ...staffRoles(guild).map((role) => role.id)];
+  const elite = eliteRole(guild);
   let changes = 0;
   const targets: (CategoryChannel | GuildBasedChannel)[] = [
     community.category,
@@ -133,6 +144,9 @@ async function hideCommunity(guild: Guild, community: CommunityInfo, squadChanne
   for (const channel of targets) {
     // Allow first, then deny everyone, so the bot never loses sight of a channel half-way.
     for (const targetId of allowed) if (await setView(channel, targetId, true)) changes += 1;
+    if (elite && channel.id !== community.category.id && isScriptChannelName(channel.name)) {
+      if (await setView(channel, elite.id, true, 'T.C.P communities: Elite Supporters see every game’s Script channel (its license desk)')) changes += 1;
+    }
     if (await setView(channel, guild.roles.everyone.id, false)) changes += 1;
   }
   return changes;
@@ -166,6 +180,7 @@ function panelView(communities: CommunityInfo[]) {
         description: [
           'Every T.C.P script has its own community: **LFG** with Squad Finder, **Chat**, **Script** and **Clips**.',
           'Press a game to join it: its channels appear in your channel list. Press it again to leave. Change it any time.',
+          '💎 Elite Supporters always see every game’s **Script** channel, where its license tools are.',
         ].join('\n\n'),
         fields: fields.length > 0 ? fields : [{ name: 'No communities yet', value: 'They appear here as soon as they are set up.' }],
       }),
@@ -205,7 +220,7 @@ async function refresh(): Promise<void> {
         logger.warn({ err: error }, `[TCP Communities] Could not set who sees ${community.name} (the bot needs Manage Roles and Manage Channels there)`);
         return 0;
       });
-      if (changes > 0) logger.info(`[TCP Communities] ${community.name} is now visible to its role only (${changes} permission change${changes === 1 ? '' : 's'})`);
+      if (changes > 0) logger.info(`[TCP Communities] ${community.name} is now visible to its role only, its Script channel to Elite too (${changes} permission change${changes === 1 ? '' : 's'})`);
     }
   } catch (error) {
     logger.warn({ err: error }, '[TCP Communities] Refresh failed');

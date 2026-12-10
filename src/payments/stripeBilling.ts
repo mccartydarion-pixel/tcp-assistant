@@ -7,6 +7,7 @@ import { notice, tcpEmbed, type Tone } from '../bot/embeds.js';
 import { createPaymentStore, type PaymentStore } from './paymentStore.js';
 import { describeSubscription, formatPrice, isLive, isProrationLine, paymentReceipt, periodDays, planChangeReceipt, type SubscriptionRecord } from './paymentRules.js';
 import { premiumAvailable, premiumDownloadButton } from '../premium/premium.js';
+import { DEFAULT_GAME_ID, gameById, gameOfId, idForGame, isGameId, licenseChannelId, type GameId } from '../games/registry.js';
 
 // T.C.P Premium through Stripe: a monthly subscription, and optionally a yearly one (STRIPE_YEARLY_PRICE_ID).
 // Members press Subscribe (or Yearly) and pay on a Stripe Checkout page made for their Discord account; every
@@ -16,11 +17,13 @@ import { premiumAvailable, premiumDownloadButton } from '../premium/premium.js';
 // only reacts to the signed events Stripe sends to /stripe/webhook. Refunds and disputes are flagged to the
 // owner, who decides whether to end access.
 // A paid license reset (Reset now, LICENSE_RESET_PRICE_CENTS) is a one-time card payment on a Checkout page made
-// for the member; once Stripe says it is paid, onResetPaid resets their daily code limit.
+// for the member; once Stripe says it is paid, onResetPaid resets their daily code limit for that game (each game
+// has its own limit; the button ID and the Checkout metadata carry the game, DayZ when they do not).
 const PREFIX = 'tcp-pay:';
 const SUBSCRIBE_ID = `${PREFIX}subscribe`;
 const SUBSCRIBE_YEARLY_ID = `${PREFIX}subscribe-yearly`;
 const MANAGE_ID = `${PREFIX}manage`;
+/** DayZ's reset (the license and reset-code channels); a game's desk uses `${RESET_ID}:<game>`. */
 export const RESET_ID = `${PREFIX}reset`;
 /** The Checkout metadata that marks a paid license reset. */
 export const RESET_KIND = 'license-reset';
@@ -33,10 +36,10 @@ export type GrantUntil = (discordUserId: string, until: number) => Promise<{ exp
 export interface PaymentHooks {
   onPaid?: (discordUserId: string, first: boolean) => Promise<void>;
   onEnded?: (discordUserId: string) => Promise<void>;
-  /** A paid license reset went through: reset the member's daily code limit (licensePanel.ts). */
-  onResetPaid?: (discordUserId: string) => Promise<void>;
-  /** Why a member may not buy a reset now (no use to them, the weekly cap, code sharing), or null; asked before any checkout opens. */
-  canPayReset?: (discordUserId: string) => Promise<string | null>;
+  /** A paid license reset went through: reset the member's daily code limit for that game (licensePanel.ts). */
+  onResetPaid?: (discordUserId: string, game: GameId) => Promise<void>;
+  /** Why a member may not buy a reset for this game now (no use to them, the weekly cap, code sharing), or null; asked before any checkout opens. */
+  canPayReset?: (discordUserId: string, game: GameId) => Promise<string | null>;
 }
 
 let stripe: Stripe | null = null;
@@ -129,6 +132,17 @@ function savingText(monthly: Stripe.Price, yearly: Stripe.Price): string {
   if (monthly.currency !== yearly.currency || monthly.unit_amount === null || yearly.unit_amount === null) return '';
   const saving = monthly.unit_amount * 12 - yearly.unit_amount;
   return saving > 0 ? `save ${formatPrice(saving, yearly.currency)}` : '';
+}
+
+/** Each game's store (its desk): Get Premium and Yearly, the same plans as Subscribe; empty when payments are off. */
+export function storeButtons(): ButtonBuilder[] {
+  if (!paymentsEnabled()) return [];
+  return [
+    new ButtonBuilder().setCustomId(SUBSCRIBE_ID).setLabel(priceLabel ? `Get Premium · ${priceLabel}` : 'Get Premium').setEmoji('💎').setStyle(ButtonStyle.Primary),
+    ...(yearlyLabel
+      ? [new ButtonBuilder().setCustomId(SUBSCRIBE_YEARLY_ID).setLabel(`Yearly · ${yearlyLabel}${yearlySaving ? ` · ${yearlySaving}` : ''}`).setStyle(ButtonStyle.Primary)]
+      : []),
+  ];
 }
 
 /** Subscribe, and Yearly when that plan is on; empty when payments are off. */
@@ -253,8 +267,8 @@ export async function subscriptionSummary(discordUserId: string): Promise<string
   }
 }
 
-/** Where Stripe's page sends a member back to: the given channel, else the license panel's. */
-function returnUrl(channelId: string | null | undefined = env.LICENSE_CHANNEL_ID): string {
+/** Where Stripe's page sends a member back to: the given channel, else where DayZ's license tools are. */
+function returnUrl(channelId: string | null | undefined = licenseChannelId()): string {
   return `https://discord.com/channels/${env.DISCORD_GUILD_ID}${channelId ? `/${channelId}` : ''}`;
 }
 
@@ -263,19 +277,24 @@ export function resetPriceText(): string {
   return formatPrice(env.LICENSE_RESET_PRICE_CENTS, priceCurrency);
 }
 
-/** Reset now: pay once to reset the daily code limit. Null while payments are off. */
-export function resetButton(): ButtonBuilder | null {
+/** The reset button's ID for this game: RESET_ID for DayZ when no game is named (the buttons already posted). */
+export function resetIdFor(game?: GameId): string {
+  return game ? idForGame(RESET_ID, game) : RESET_ID;
+}
+
+/** Reset now: pay once to reset the daily code limit (for this game). Null while payments are off. */
+export function resetButton(game?: GameId): ButtonBuilder | null {
   if (!paymentsEnabled()) return null;
-  return new ButtonBuilder().setCustomId(RESET_ID).setLabel(`Reset now · ${resetPriceText()}`).setEmoji('🔄').setStyle(ButtonStyle.Primary);
+  return new ButtonBuilder().setCustomId(resetIdFor(game)).setLabel(`Reset now · ${resetPriceText()}`).setEmoji('🔄').setStyle(ButtonStyle.Primary);
 }
 
 /** Wide blank letters Discord keeps on both sides of a label: the only way to make a button bigger. */
 const WIDE = '\u2800'.repeat(6);
 
-/** The reset-code channel's big red button: the same reset, dressed to be found. Null while payments are off. */
-export function bigResetButton(): ButtonBuilder | null {
+/** The big red reset button (the reset-code channel, each game's desk): the same reset, dressed to be found. Null while payments are off. */
+export function bigResetButton(game?: GameId): ButtonBuilder | null {
   if (!paymentsEnabled()) return null;
-  return new ButtonBuilder().setCustomId(RESET_ID).setLabel(`${WIDE}🔄 RESET MY CODE · ${resetPriceText()}${WIDE}`).setStyle(ButtonStyle.Danger);
+  return new ButtonBuilder().setCustomId(resetIdFor(game)).setLabel(`${WIDE}🔄 RESET MY CODE · ${resetPriceText()}${WIDE}`).setStyle(ButtonStyle.Danger);
 }
 
 function linkRow(label: string, url: string) {
@@ -292,11 +311,14 @@ export async function handlePaymentInteraction(interaction: Interaction): Promis
   const userId = interaction.user.id;
   const record = await store.getByUser(userId);
 
-  // A paid license reset: one card payment, on a Checkout page made for this member.
-  if (interaction.customId === RESET_ID) {
-    const refusal = (await hooks.canPayReset?.(userId)) ?? null;
+  // A paid license reset: one card payment, on a Checkout page made for this member, for one game's limit.
+  const resetGame = gameOfId(interaction.customId, RESET_ID);
+  if (resetGame) {
+    const game = gameById(resetGame);
+    const other = resetGame !== DEFAULT_GAME_ID;
+    const refusal = (await hooks.canPayReset?.(userId, resetGame)) ?? null;
     if (refusal) {
-      logger.info(`[TCP Payments] License reset refused for ${userId} before checkout`);
+      logger.info(`[TCP Payments] ${game.name} license reset refused for ${userId} before checkout`);
       await interaction.editReply(notice(refusal, { title: 'Reset not available', tone: 'warning' }));
       return true;
     }
@@ -308,28 +330,31 @@ export async function handlePaymentInteraction(interaction: Interaction): Promis
           price_data: {
             currency: priceCurrency,
             unit_amount: env.LICENSE_RESET_PRICE_CENTS,
-            product_data: { name: 'T.C.P license reset', description: 'Resets your daily code limit so you can generate a new code right away.' },
+            product_data: {
+              name: other ? `T.C.P license reset · ${game.name}` : 'T.C.P license reset',
+              description: `Resets your daily ${other ? `${game.name} ` : ''}code limit so you can generate a new code right away.`,
+            },
           },
         },
       ],
       client_reference_id: userId,
-      metadata: { discord_user_id: userId, kind: RESET_KIND },
-      payment_intent_data: { metadata: { discord_user_id: userId, kind: RESET_KIND } },
+      metadata: { discord_user_id: userId, kind: RESET_KIND, game: resetGame },
+      payment_intent_data: { metadata: { discord_user_id: userId, kind: RESET_KIND, game: resetGame } },
       // Back to where they pressed it (the reset-code channel has Generate too).
       success_url: returnUrl(interaction.guildId ? interaction.channelId : undefined),
       cancel_url: returnUrl(interaction.guildId ? interaction.channelId : undefined),
       ...(record?.customerId ? { customer: record.customerId } : {}),
     });
     if (!session.url) throw new Error('Stripe returned a checkout session without a URL');
-    logger.info(`[TCP Payments] License reset checkout started for ${userId}`);
+    logger.info(`[TCP Payments] ${game.name} license reset checkout started for ${userId}`);
     await interaction.editReply({
       embeds: [
         tcpEmbed({
-          title: '🔄 Reset your code limit',
+          title: other ? `🔄 Reset your ${game.name} code limit` : '🔄 Reset your code limit',
           description: [
             `**${resetPriceText()}**, one payment, nothing recurring.`,
             '',
-            'As soon as it goes through, your daily code limit resets by itself and you get a DM. Then press **Generate** for your new code.',
+            `As soon as it goes through, your daily ${other ? `${game.name} ` : ''}code limit resets by itself and you get a DM. Then press **Generate** for your new code.`,
             '',
             'This payment link is made for your Discord account, so do not share it. It expires in 24 hours.',
           ].join('\n'),
@@ -470,10 +495,17 @@ async function onResetPaid(session: Stripe.Checkout.Session): Promise<void> {
     await ownerLog('Paid reset from an unknown member', `Checkout ${session.id} (${amount}) has no Discord account attached. Find them in Stripe and use **Reset code usage** by hand.`, 'danger');
     return;
   }
+  // The game the reset was for (Checkout pages made before there were other games are DayZ's).
+  const named = session.metadata?.game;
+  const game = gameById(named && isGameId(named) ? named : DEFAULT_GAME_ID);
   // Throws when it cannot reset, so Stripe sends the event again.
-  await hooks.onResetPaid?.(discordUserId);
-  logger.info(`[TCP Payments] Paid license reset for ${discordUserId}`);
-  await ownerLog('Paid key reset', `<@${discordUserId}> paid ${amount} to reset their daily code limit. It was reset automatically; the code-sharing check keeps counting.`, 'success');
+  await hooks.onResetPaid?.(discordUserId, game.id);
+  logger.info(`[TCP Payments] Paid ${game.name} license reset for ${discordUserId}`);
+  await ownerLog(
+    'Paid key reset',
+    `<@${discordUserId}> paid ${amount} to reset their daily ${game.name} code limit. It was reset automatically; the code-sharing check keeps counting.`,
+    'success',
+  );
 }
 
 async function onCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
@@ -535,7 +567,7 @@ async function onInvoicePaid(invoice: Stripe.Invoice): Promise<void> {
   } catch (error) {
     logger.error({ err: error }, `[TCP Payments ERROR] Days were added for ${discordUserId}, but the subscription record could not be saved`);
   }
-  const receipt = paymentReceipt(days, expiresAt, first, env.LICENSE_CHANNEL_ID);
+  const receipt = paymentReceipt(days, expiresAt, first, licenseChannelId());
   await dm(discordUserId, receipt.title, receipt.description, 'success');
   await ownerLog(
     first ? 'First payment' : 'Renewal paid',
