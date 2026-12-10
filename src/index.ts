@@ -1,7 +1,7 @@
 import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
 import { Client, Events, GatewayCloseCodes, GatewayIntentBits } from 'discord.js';
-import { initializeDatabase } from './database/client.js';
+import { checkConnection } from './database/database.js';
 import { AssistantService } from './ai/assistantService.js';
 import { KnowledgeService } from './knowledge/knowledgeService.js';
 import { isOpenAiConfigured } from './services/openai.js';
@@ -172,11 +172,11 @@ async function start(): Promise<void> {
   logger.info('[TCP Discord] MessageContent intent configured. Enable it in the Discord Developer Portal too.');
 
   try {
-    initializeDatabase();
+    const kind = await checkConnection();
     status.databaseReady = true;
-    logger.info('[TCP Database] READY');
+    logger.info(`[TCP Database] READY (${kind})`);
   } catch (error) {
-    logger.error({ err: error }, '[TCP Database ERROR] Initialization failed');
+    logger.error({ err: error }, '[TCP Database ERROR] Could not reach the database');
   }
 
   await initState();

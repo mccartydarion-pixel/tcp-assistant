@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { env } from '../config/env.js';
 import { isPostgresUrl, postgresConnection, sqliteConnection, type Connection } from './connection.js';
 
@@ -10,4 +11,11 @@ export function connection(): Connection {
     : // Opened on first use, so a Postgres deployment never opens the SQLite file.
       sqliteConnection(async () => (await import('./client.js')).db);
   return shared;
+}
+
+/** Opens the connection and runs one query: throws when the database cannot be reached. */
+export async function checkConnection(): Promise<Connection['kind']> {
+  const opened = connection();
+  await sql`select 1`.execute(opened.db);
+  return opened.kind;
 }

@@ -5,7 +5,7 @@ import { Repository, type TableSpec } from '../database/repository.js';
 /**
  * Where support tickets are kept, so ticket numbers keep counting and open tickets are known across
  * redeploys. On the bot's one connection: Postgres when DATABASE_URL points at one, otherwise the local SQLite
- * file. The table is support_tickets: the SQLite file already has an older, unused "tickets" table.
+ * file. The table is support_tickets (a "tickets" table an early version made in the SQLite file was never used).
  */
 export interface TicketStore {
   readonly kind: 'postgres' | 'sqlite';
