@@ -32,7 +32,7 @@ export const GAME_SCRIPTS: GameScript[] = [
   {
     key: 'dayz',
     game: 'DayZ',
-    channelId: '1559405473000591411',
+    channelId: '1569631205987590254',
     downloadUrl: 'https://gpclib.cmindapi.com/gpc-library/13905',
     summary:
       "The all-in-one DayZ script for Cronus Zen. Anti-recoil, ADS accuracy and movement tools, all tuned from a 26-page menu on the Zen's own screen.",

@@ -11,7 +11,7 @@ const dayz = findGame('dayz')!;
 
 describe('game scripts', () => {
   it('lists DayZ with its channel and download link', () => {
-    expect(dayz.channelId).toBe('1559405473000591411');
+    expect(dayz.channelId).toBe('1569631205987590254');
     expect(dayz.downloadUrl).toBe('https://gpclib.cmindapi.com/gpc-library/13905');
   });
 
