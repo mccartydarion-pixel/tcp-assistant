@@ -22,6 +22,9 @@ export interface ColumnSpec {
   readonly nullable?: boolean;
   /** The value existing rows get when the column is added later. A NOT NULL column added later needs one. */
   readonly default?: string | number | boolean;
+  /** An integer key the database numbers itself (1, 2, 3 ...): Postgres SERIAL, SQLite INTEGER PRIMARY KEY
+   *  AUTOINCREMENT. It must be the table's whole primary key; insertReturning() gives the number a row got. */
+  readonly autoIncrement?: boolean;
 }
 
 export type Field<R> = keyof R & string;
@@ -70,7 +73,8 @@ function isRange(value: unknown): value is Range<unknown> {
   return RANGE_OPERATORS.some(([bound]) => bound in value);
 }
 
-function sqlType(type: ColumnType, kind: DatabaseKind): 'text' | 'integer' | 'bigint' | 'boolean' | 'bytea' | 'blob' {
+function sqlType(type: ColumnType, kind: DatabaseKind, autoIncrement = false): 'text' | 'integer' | 'bigint' | 'boolean' | 'bytea' | 'blob' | 'serial' {
+  if (autoIncrement) return kind === 'postgres' ? 'serial' : 'integer';
   switch (type) {
     case 'text':
       return 'text';
@@ -118,11 +122,19 @@ export class Repository<R extends object> {
   /** Makes the table when it is missing and adds any missing column. Never changes or drops what is there. */
   async ensure(): Promise<void> {
     const { table, columns, primaryKey, unique = [], indexes = [] } = this.spec;
+    const numbered = this.fields().filter((field) => columns[field].autoIncrement);
+    if (numbered.length > 0 && (numbered.length > 1 || primaryKey.length !== 1 || primaryKey[0] !== numbered[0])) {
+      throw new Error(`${table}: a column the database numbers must be the whole primary key`);
+    }
     let create = this.db.schema.createTable(table).ifNotExists();
     for (const field of this.fields()) {
-      create = create.addColumn(columns[field].column, sqlType(columns[field].type, this.kind), (column) => this.constrain(column, columns[field]));
+      const spec = columns[field];
+      create = create.addColumn(spec.column, sqlType(spec.type, this.kind, spec.autoIncrement), (column) =>
+        spec.autoIncrement ? this.numberedKey(column) : this.constrain(column, spec),
+      );
     }
-    create = create.addPrimaryKeyConstraint(`${table}_pkey`, primaryKey.map((field) => this.column(field)) as never);
+    // A numbered key is declared on its column (SQLite's AUTOINCREMENT allows nothing else).
+    if (numbered.length === 0) create = create.addPrimaryKeyConstraint(`${table}_pkey`, primaryKey.map((field) => this.column(field)) as never);
     unique.forEach((fields, index) => {
       create = create.addUniqueConstraint(`${table}_unique_${index + 1}`, fields.map((field) => this.column(field)) as never);
     });
@@ -181,6 +193,38 @@ export class Repository<R extends object> {
 
   async insert(record: R): Promise<void> {
     await this.db.insertInto(this.spec.table).values(this.toRow(record)).execute();
+  }
+
+  /** Inserts the record and gives back the value the database put in one field (a numbered key). */
+  async insertReturning<F extends Field<R>>(record: Partial<R>, field: F): Promise<R[F]> {
+    const column = this.column(field);
+    const row = (await this.db.insertInto(this.spec.table).values(this.toRow(record)).returning(column).executeTakeFirstOrThrow()) as Record<string, unknown>;
+    return this.fromDatabase(field, row[column]) as R[F];
+  }
+
+  /**
+   * SQLite only, and only once: takes over the rows of a table an earlier version of the bot made in the local
+   * SQLite file under other names (another table name, or this table's name with other column names), then drops
+   * it. oldColumns gives, for each field, the column it was kept in there. Nothing happens on Postgres, when there
+   * is no such table, or when the table already has this layout. How many rows were taken over.
+   */
+  async adoptSqliteLegacy(legacyTable: string, oldColumns: { readonly [K in keyof R]?: string }): Promise<number> {
+    if (this.kind !== 'sqlite') return 0;
+    const present = new Set(await this.existingColumns(legacyTable));
+    const mapped = Object.entries(oldColumns) as [Field<R>, string][];
+    if (mapped.length === 0 || !mapped.every(([, old]) => present.has(old))) return 0;
+    let source = legacyTable;
+    if (legacyTable === this.spec.table) {
+      // Same name, old columns: move it aside so the table can be made with its columns.
+      source = `${legacyTable}_legacy`;
+      await sql`alter table ${sql.table(legacyTable)} rename to ${sql.table(source)}`.execute(this.db);
+    }
+    await this.ensure();
+    const into = sql.join(mapped.map(([field]) => sql.ref(this.column(field))));
+    const from = sql.join(mapped.map(([, old]) => sql.ref(old)));
+    const result = await sql`insert or ignore into ${sql.table(this.spec.table)} (${into}) select ${from} from ${sql.table(source)}`.execute(this.db);
+    await sql`drop table ${sql.table(source)}`.execute(this.db);
+    return Number(result.numAffectedRows ?? 0);
   }
 
   /** Inserts unless the row would clash with one already there (any key or unique field). True when inserted. */
@@ -293,6 +337,10 @@ export class Repository<R extends object> {
     if (!Object.values(where).some((value) => value !== undefined)) throw new Error(`Refusing to ${what} every row of ${this.spec.table}`);
   }
 
+  private numberedKey(column: any): any {
+    return this.kind === 'postgres' ? column.primaryKey() : column.primaryKey().autoIncrement();
+  }
+
   private constrain(column: any, spec: ColumnSpec): any {
     let constrained = column;
     if (!spec.nullable) constrained = constrained.notNull();
@@ -303,11 +351,11 @@ export class Repository<R extends object> {
     return constrained;
   }
 
-  private async existingColumns(): Promise<string[]> {
+  private async existingColumns(table = this.spec.table): Promise<string[]> {
     const query =
       this.kind === 'postgres'
-        ? sql<{ name: string }>`select column_name as name from information_schema.columns where table_schema = current_schema() and table_name = ${this.spec.table}`
-        : sql<{ name: string }>`select name from pragma_table_info(${this.spec.table})`;
+        ? sql<{ name: string }>`select column_name as name from information_schema.columns where table_schema = current_schema() and table_name = ${table}`
+        : sql<{ name: string }>`select name from pragma_table_info(${table})`;
     const result = await query.execute(this.db);
     return result.rows.map((row) => row.name);
   }

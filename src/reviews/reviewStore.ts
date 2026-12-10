@@ -1,9 +1,10 @@
-import pg from 'pg';
-import { env } from '../config/env.js';
+import type { Connection } from '../database/connection.js';
+import { connection as sharedConnection } from '../database/database.js';
+import { Repository, type TableSpec } from '../database/repository.js';
 
 /**
- * Where member reviews are kept: one per member, a new review replaces the old one. Postgres when
- * DATABASE_URL points at one, so reviews outlive a redeploy; otherwise the local SQLite file.
+ * Where member reviews are kept: one per member, a new review replaces the old one. On the bot's one connection:
+ * Postgres when DATABASE_URL points at one, so reviews outlive a redeploy; otherwise the local SQLite file.
  */
 export interface ReviewStore {
   readonly kind: 'postgres' | 'sqlite';
@@ -27,113 +28,64 @@ export interface ReviewRecord {
   updatedAt: number;
 }
 
-class PostgresReviewStore implements ReviewStore {
-  readonly kind = 'postgres' as const;
-  private readonly pool: pg.Pool;
+// The table as earlier versions of the bot made it in Postgres (the review's text is in "body").
+export const REVIEWS: TableSpec<ReviewRecord> = {
+  table: 'reviews',
+  columns: {
+    discordUserId: { column: 'discord_user_id', type: 'text' },
+    stars: { column: 'stars', type: 'integer' },
+    headline: { column: 'headline', type: 'text' },
+    text: { column: 'body', type: 'text' },
+    messageId: { column: 'message_id', type: 'text', nullable: true },
+    createdAt: { column: 'created_at', type: 'bigint' },
+    updatedAt: { column: 'updated_at', type: 'bigint' },
+  },
+  primaryKey: ['discordUserId'],
+};
 
-  constructor(connectionString: string) {
-    this.pool = new pg.Pool({ connectionString, max: 2 });
+export class ReviewRecords implements ReviewStore {
+  readonly rows: Repository<ReviewRecord>;
+
+  constructor(private readonly connection: Connection = sharedConnection()) {
+    this.rows = new Repository(connection, REVIEWS);
+  }
+
+  get kind(): 'postgres' | 'sqlite' {
+    return this.connection.kind;
   }
 
   async init(): Promise<void> {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS reviews (
-        discord_user_id TEXT PRIMARY KEY,
-        stars INTEGER NOT NULL,
-        headline TEXT NOT NULL,
-        body TEXT NOT NULL,
-        message_id TEXT,
-        created_at BIGINT NOT NULL,
-        updated_at BIGINT NOT NULL
-      );
-    `);
+    // The local SQLite file kept this table under the record's own names; its reviews move over once.
+    await this.rows.adoptSqliteLegacy('reviews', {
+      discordUserId: 'discordUserId',
+      stars: 'stars',
+      headline: 'headline',
+      text: 'text',
+      messageId: 'messageId',
+      createdAt: 'createdAt',
+      updatedAt: 'updatedAt',
+    });
+    await this.rows.ensure();
   }
 
-  async get(discordUserId: string): Promise<ReviewRecord | null> {
-    const result = await this.pool.query(
-      'SELECT discord_user_id, stars, headline, body, message_id, created_at, updated_at FROM reviews WHERE discord_user_id = $1',
-      [discordUserId],
-    );
-    const row = result.rows[0];
-    if (!row) return null;
-    return {
-      discordUserId: row.discord_user_id,
-      stars: Number(row.stars),
-      headline: row.headline,
-      text: row.body,
-      messageId: row.message_id,
-      createdAt: Number(row.created_at),
-      updatedAt: Number(row.updated_at),
-    };
+  get(discordUserId: string): Promise<ReviewRecord | null> {
+    return this.rows.first({ discordUserId });
   }
 
   async save(review: ReviewRecord): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO reviews (discord_user_id, stars, headline, body, message_id, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (discord_user_id) DO UPDATE SET stars = EXCLUDED.stars, headline = EXCLUDED.headline,
-         body = EXCLUDED.body, message_id = EXCLUDED.message_id, updated_at = EXCLUDED.updated_at`,
-      [review.discordUserId, review.stars, review.headline, review.text, review.messageId, review.createdAt, review.updatedAt],
-    );
+    // A new review replaces the old one, but keeps when the member first reviewed.
+    await this.rows.upsert(review, { update: ['stars', 'headline', 'text', 'messageId', 'updatedAt'] });
   }
 
   async remove(discordUserId: string): Promise<void> {
-    await this.pool.query('DELETE FROM reviews WHERE discord_user_id = $1', [discordUserId]);
+    await this.rows.delete({ discordUserId });
   }
 
   async listStars(): Promise<number[]> {
-    const result = await this.pool.query('SELECT stars FROM reviews');
-    return result.rows.map((row) => Number(row.stars));
-  }
-}
-
-class SqliteReviewStore implements ReviewStore {
-  readonly kind = 'sqlite' as const;
-  private db!: import('better-sqlite3').Database;
-
-  async init(): Promise<void> {
-    // Imported here so a Postgres deployment never opens the SQLite file.
-    this.db = (await import('../database/client.js')).db;
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS reviews (
-        discordUserId TEXT PRIMARY KEY,
-        stars INTEGER NOT NULL,
-        headline TEXT NOT NULL,
-        text TEXT NOT NULL,
-        messageId TEXT,
-        createdAt INTEGER NOT NULL,
-        updatedAt INTEGER NOT NULL
-      );
-    `);
-  }
-
-  async get(discordUserId: string): Promise<ReviewRecord | null> {
-    const row = this.db
-      .prepare('SELECT discordUserId, stars, headline, text, messageId, createdAt, updatedAt FROM reviews WHERE discordUserId = ?')
-      .get(discordUserId) as ReviewRecord | undefined;
-    return row ?? null;
-  }
-
-  async save(review: ReviewRecord): Promise<void> {
-    this.db
-      .prepare(
-        `INSERT INTO reviews (discordUserId, stars, headline, text, messageId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (discordUserId) DO UPDATE SET stars = excluded.stars, headline = excluded.headline,
-           text = excluded.text, messageId = excluded.messageId, updatedAt = excluded.updatedAt`,
-      )
-      .run(review.discordUserId, review.stars, review.headline, review.text, review.messageId, review.createdAt, review.updatedAt);
-  }
-
-  async remove(discordUserId: string): Promise<void> {
-    this.db.prepare('DELETE FROM reviews WHERE discordUserId = ?').run(discordUserId);
-  }
-
-  async listStars(): Promise<number[]> {
-    return (this.db.prepare('SELECT stars FROM reviews').all() as { stars: number }[]).map((row) => row.stars);
+    return (await this.rows.list()).map((review) => review.stars);
   }
 }
 
 export function createReviewStore(): ReviewStore {
-  if (/^postgres(ql)?:\/\//i.test(env.DATABASE_URL)) return new PostgresReviewStore(env.DATABASE_URL);
-  return new SqliteReviewStore();
+  return new ReviewRecords();
 }

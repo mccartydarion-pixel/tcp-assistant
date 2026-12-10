@@ -21,7 +21,8 @@ const {
   MAX_FILE_BYTES,
   EMBED_LIMITS,
 } = await import('../src/announcements/announcementQueue.js');
-const { MemoryAnnouncementStore, SqliteAnnouncementStore } = await import('../src/announcements/announcementStore.js');
+const { AnnouncementRecords, MemoryAnnouncementStore } = await import('../src/announcements/announcementStore.js');
+const { memoryConnection } = await import('./helpers/databases.js');
 const { ANNOUNCEMENT_QUEUE } = await import('../src/announcements/queue.js');
 const { ANNOUNCEMENT_ASSET_DIR } = await import('../src/announcements/announcements.js');
 type QueuedAnnouncement = import('../src/announcements/announcementQueue.js').QueuedAnnouncement;
@@ -37,13 +38,6 @@ writeFileSync(join(assetDir, 'limit.gif'), '');
 truncateSync(join(assetDir, 'limit.gif'), MAX_FILE_BYTES);
 afterAll(() => rmSync(assetDir, { recursive: true, force: true }));
 
-let sqlite: import('better-sqlite3').Database | null = null;
-try {
-  const Database = (await import('better-sqlite3')).default;
-  sqlite = new Database(':memory:');
-} catch {
-  sqlite = null; // the native module is not built (npm ci --ignore-scripts); the SQLite test is skipped
-}
 
 function entry(id: string, date: string, extra: Partial<QueuedAnnouncement> = {}): QueuedAnnouncement {
   return { id, date, ready: true, title: `Title ${id}`, description: `News about ${id}`, ...extra };
@@ -122,13 +116,14 @@ describe('idempotence across restarts', () => {
     expect(a.sent.length + b.sent.length).toBe(1);
   });
 
-  it.skipIf(!sqlite)('keeps the record in SQLite across store instances', async () => {
+  it('keeps the record in the database across store instances', async () => {
     const queue = [entry('sql', '2026-10-19')];
-    const before = new SqliteAnnouncementStore(sqlite!);
+    const connection = memoryConnection();
+    const before = new AnnouncementRecords(connection);
     await before.init();
     const first = harness({ store: before });
     await runAnnouncementQueue(queue, first.deps);
-    const after = new SqliteAnnouncementStore(sqlite!);
+    const after = new AnnouncementRecords(connection);
     await after.init();
     const second = harness({ store: after });
     await runAnnouncementQueue(queue, second.deps);

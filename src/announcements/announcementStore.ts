@@ -1,12 +1,13 @@
-import pg from 'pg';
-import { env } from '../config/env.js';
+import type { Connection } from '../database/connection.js';
+import { connection as sharedConnection } from '../database/database.js';
+import { Repository, type TableSpec } from '../database/repository.js';
 
 /**
  * Which queued announcements the bot has posted. A row is written as 'sending' before the message goes
  * out and turned into 'posted' once Discord confirms it, so a crash in between leaves a 'sending' row that
  * is reported to the owner and never retried by itself: no announcement is posted twice, and none is lost
- * without a log line. Postgres when DATABASE_URL points at one, so the record outlives a redeploy;
- * otherwise the local SQLite file.
+ * without a log line. On the bot's one connection: Postgres when DATABASE_URL points at one, so the record
+ * outlives a redeploy; otherwise the local SQLite file.
  */
 export type AnnouncementStatus = 'sending' | 'posted';
 
@@ -28,93 +29,57 @@ export interface AnnouncementStore {
   release(id: string): Promise<boolean>;
 }
 
-class PostgresAnnouncementStore implements AnnouncementStore {
-  readonly kind = 'postgres' as const;
-  private readonly pool: pg.Pool;
-
-  constructor(connectionString: string) {
-    this.pool = new pg.Pool({ connectionString, max: 2 });
-  }
-
-  async init(): Promise<void> {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS queued_announcements (
-        id TEXT PRIMARY KEY,
-        status TEXT NOT NULL,
-        message_id TEXT,
-        updated_at BIGINT NOT NULL
-      );
-    `);
-  }
-
-  async list(): Promise<AnnouncementRow[]> {
-    const result = await this.pool.query('SELECT id, status, message_id, updated_at FROM queued_announcements');
-    return result.rows.map((row) => ({
-      id: row.id,
-      status: row.status === 'posted' ? 'posted' : 'sending',
-      messageId: row.message_id,
-      updatedAt: Number(row.updated_at),
-    }));
-  }
-
-  async claim(id: string, at: number): Promise<boolean> {
-    const result = await this.pool.query(
-      `INSERT INTO queued_announcements (id, status, updated_at) VALUES ($1, 'sending', $2) ON CONFLICT (id) DO NOTHING`,
-      [id, at],
-    );
-    return result.rowCount === 1;
-  }
-
-  async markPosted(id: string, messageId: string, at: number): Promise<void> {
-    await this.pool.query(`UPDATE queued_announcements SET status = 'posted', message_id = $2, updated_at = $3 WHERE id = $1`, [id, messageId, at]);
-  }
-
-  async release(id: string): Promise<boolean> {
-    const result = await this.pool.query(`DELETE FROM queued_announcements WHERE id = $1 AND status = 'sending'`, [id]);
-    return result.rowCount === 1;
-  }
+interface StoredAnnouncement {
+  id: string;
+  status: string;
+  messageId: string | null;
+  updatedAt: number;
 }
 
-type SqliteDatabase = import('better-sqlite3').Database;
+// The table as earlier versions of the bot made it in Postgres.
+export const ANNOUNCEMENTS: TableSpec<StoredAnnouncement> = {
+  table: 'queued_announcements',
+  columns: {
+    id: { column: 'id', type: 'text' },
+    status: { column: 'status', type: 'text' },
+    messageId: { column: 'message_id', type: 'text', nullable: true },
+    updatedAt: { column: 'updated_at', type: 'bigint' },
+  },
+  primaryKey: ['id'],
+};
 
-export class SqliteAnnouncementStore implements AnnouncementStore {
-  readonly kind = 'sqlite' as const;
-  private db!: SqliteDatabase;
+export class AnnouncementRecords implements AnnouncementStore {
+  readonly rows: Repository<StoredAnnouncement>;
 
-  /** `db` is for tests; the bot uses its own SQLite file. */
-  constructor(private readonly given?: SqliteDatabase) {}
+  constructor(private readonly connection: Connection = sharedConnection()) {
+    this.rows = new Repository(connection, ANNOUNCEMENTS);
+  }
+
+  get kind(): 'postgres' | 'sqlite' {
+    return this.connection.kind;
+  }
 
   async init(): Promise<void> {
-    // Imported here so a Postgres deployment never opens the SQLite file.
-    this.db = this.given ?? (await import('../database/client.js')).db;
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS queuedAnnouncements (
-        id TEXT PRIMARY KEY,
-        status TEXT NOT NULL,
-        messageId TEXT,
-        updatedAt INTEGER NOT NULL
-      );
-    `);
+    // The local SQLite file kept these as queuedAnnouncements: its rows move over once, so a local run never posts
+    // an announcement again.
+    await this.rows.adoptSqliteLegacy('queuedAnnouncements', { id: 'id', status: 'status', messageId: 'messageId', updatedAt: 'updatedAt' });
+    await this.rows.ensure();
   }
 
   async list(): Promise<AnnouncementRow[]> {
-    const rows = this.db.prepare('SELECT id, status, messageId, updatedAt FROM queuedAnnouncements').all() as AnnouncementRow[];
-    return rows.map((row) => ({ ...row, status: row.status === 'posted' ? 'posted' : 'sending' }));
+    return (await this.rows.list()).map((row) => ({ ...row, status: row.status === 'posted' ? 'posted' : 'sending' }));
   }
 
-  async claim(id: string, at: number): Promise<boolean> {
-    const result = this.db
-      .prepare(`INSERT INTO queuedAnnouncements (id, status, updatedAt) VALUES (?, 'sending', ?) ON CONFLICT (id) DO NOTHING`)
-      .run(id, at);
-    return result.changes === 1;
+  claim(id: string, at: number): Promise<boolean> {
+    return this.rows.insertIfAbsent({ id, status: 'sending', messageId: null, updatedAt: at });
   }
 
   async markPosted(id: string, messageId: string, at: number): Promise<void> {
-    this.db.prepare(`UPDATE queuedAnnouncements SET status = 'posted', messageId = ?, updatedAt = ? WHERE id = ?`).run(messageId, at, id);
+    await this.rows.update({ id }, { status: 'posted', messageId, updatedAt: at });
   }
 
   async release(id: string): Promise<boolean> {
-    return this.db.prepare(`DELETE FROM queuedAnnouncements WHERE id = ? AND status = 'sending'`).run(id).changes === 1;
+    return (await this.rows.delete({ id, status: 'sending' })) === 1;
   }
 }
 
@@ -147,6 +112,5 @@ export class MemoryAnnouncementStore implements AnnouncementStore {
 }
 
 export function createAnnouncementStore(): AnnouncementStore {
-  if (/^postgres(ql)?:\/\//i.test(env.DATABASE_URL)) return new PostgresAnnouncementStore(env.DATABASE_URL);
-  return new SqliteAnnouncementStore();
+  return new AnnouncementRecords();
 }
