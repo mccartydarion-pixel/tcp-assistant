@@ -1,10 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
-import { env } from '../config/env.js';
+import { sql } from 'kysely';
+import type { Connection } from '../database/connection.js';
+import { connection as sharedConnection } from '../database/database.js';
+import { Repository, type TableSpec } from '../database/repository.js';
+import { DEFAULT_GAME_ID, type GameId } from '../games/registry.js';
 
 /**
  * Where subscriptions and issued codes are kept. Postgres when DATABASE_URL points at one, so the
  * records outlive a redeploy; otherwise the local SQLite file, which is fine for development.
+ *
+ * One Premium membership covers every game, so a subscription belongs to the member. Codes belong to a game:
+ * each is stored with the game it was made for (codes made before there were other games are DayZ's). Where
+ * a method takes a game, leaving it out means every game.
  */
 export interface LicenseStore {
   readonly kind: 'postgres' | 'sqlite';
@@ -16,20 +23,21 @@ export interface LicenseStore {
   /** Set the subscription end and mark the free trial as used, in one step. */
   grantTrial(discordUserId: string, expiresAt: number): Promise<void>;
   /** True when this member has already been given a code for this number. */
-  hasCode(discordUserId: string, challenge: number): Promise<boolean>;
+  hasCode(discordUserId: string, challenge: number, game?: GameId): Promise<boolean>;
   /** How many different numbers this member has been given a code for since the given time. */
-  countCodesSince(discordUserId: string, since: number): Promise<number>;
-  recordCode(discordUserId: string, challenge: number, tier: number): Promise<void>;
+  countCodesSince(discordUserId: string, since: number, game?: GameId): Promise<number>;
+  /** Records a code given to this member for this number (for DayZ unless another game is named). */
+  recordCode(discordUserId: string, challenge: number, tier: number, game?: GameId): Promise<void>;
   /** This member's codes since the given time, oldest first: one per number. */
-  listCodesSince(discordUserId: string, since: number): Promise<CodeRecord[]>;
+  listCodesSince(discordUserId: string, since: number, game?: GameId): Promise<CodeRecord[]>;
   /** Every member with a subscription record, soonest expiry first. */
   listSubscriptions(): Promise<SubscriptionRecord[]>;
   /** The most recently issued codes, newest first. */
-  listRecentCodes(limit: number): Promise<CodeRecord[]>;
+  listRecentCodes(limit: number, game?: GameId): Promise<CodeRecord[]>;
   /** This member's subscription record, if they have one. */
   getSubscription(discordUserId: string): Promise<SubscriptionRecord | null>;
   /** This member's most recent code, if any. */
-  latestCodeFor(discordUserId: string): Promise<CodeRecord | null>;
+  latestCodeFor(discordUserId: string, game?: GameId): Promise<CodeRecord | null>;
   /** When the owner last reset this member's code usage (0: never). Codes before it no longer count toward the
    *  daily limit or the code-sharing alert; they stay in the records (Recent codes) and keep working. */
   codeUsageResetAt(discordUserId: string): Promise<number>;
@@ -54,382 +62,203 @@ export interface CodeRecord {
   challenge: number;
   tier: number;
   createdAt: number;
+  game: GameId;
 }
 
-class PostgresLicenseStore implements LicenseStore {
-  readonly kind = 'postgres' as const;
-  private readonly pool: pg.Pool;
+interface StoredCode extends CodeRecord {
+  id: string;
+}
 
-  constructor(connectionString: string) {
-    this.pool = new pg.Pool({ connectionString, max: 3 });
+interface ReminderRecord {
+  discordUserId: string;
+  kind: string;
+  expiresAt: number;
+  sentAt: number;
+}
+
+interface ResetRecord {
+  discordUserId: string;
+  resetAt: number;
+}
+
+interface BoostRecord {
+  discordUserId: string;
+  lastRewardAt: number;
+  rewards: number;
+}
+
+const MEMBER = { column: 'discord_user_id', type: 'text' } as const;
+
+// The tables as earlier versions of the bot made them in Postgres; ensure() adds only what is missing.
+export const SUBSCRIPTIONS: TableSpec<SubscriptionRecord> = {
+  table: 'license_subscriptions',
+  columns: {
+    discordUserId: MEMBER,
+    expiresAt: { column: 'expires_at', type: 'bigint' },
+    trialGrantedAt: { column: 'trial_granted_at', type: 'bigint', nullable: true },
+  },
+  primaryKey: ['discordUserId'],
+};
+
+export const CODES: TableSpec<StoredCode> = {
+  table: 'license_codes',
+  columns: {
+    id: { column: 'id', type: 'text' },
+    discordUserId: MEMBER,
+    challenge: { column: 'challenge', type: 'integer' },
+    tier: { column: 'tier', type: 'integer' },
+    createdAt: { column: 'created_at', type: 'bigint' },
+    // Added when the bot learned other games: every code already there was a DayZ code.
+    game: { column: 'game', type: 'text', default: DEFAULT_GAME_ID },
+  },
+  primaryKey: ['id'],
+  indexes: [{ name: 'license_codes_member', fields: ['discordUserId', 'createdAt'] }],
+};
+
+// One row per reminder sent, keyed to the end date it was about, so adding days starts a fresh set.
+export const REMINDERS: TableSpec<ReminderRecord> = {
+  table: 'license_reminders',
+  columns: {
+    discordUserId: MEMBER,
+    kind: { column: 'kind', type: 'text' },
+    expiresAt: { column: 'expires_at', type: 'bigint' },
+    sentAt: { column: 'sent_at', type: 'bigint' },
+  },
+  primaryKey: ['discordUserId', 'kind', 'expiresAt'],
+};
+
+// One row per member whose code usage the owner reset: the time of the last reset.
+export const RESETS: TableSpec<ResetRecord> = {
+  table: 'license_code_resets',
+  columns: { discordUserId: MEMBER, resetAt: { column: 'reset_at', type: 'bigint' } },
+  primaryKey: ['discordUserId'],
+};
+
+// One row per member who has had a server-boost reward: when the last one was given, and how many.
+export const BOOSTS: TableSpec<BoostRecord> = {
+  table: 'license_boost_rewards',
+  columns: {
+    discordUserId: MEMBER,
+    lastRewardAt: { column: 'last_reward_at', type: 'bigint' },
+    rewards: { column: 'rewards', type: 'integer' },
+  },
+  primaryKey: ['discordUserId'],
+};
+
+function withoutId({ id: _id, ...code }: StoredCode): CodeRecord {
+  return code;
+}
+
+export class LicenseRecords implements LicenseStore {
+  readonly subscriptions: Repository<SubscriptionRecord>;
+  readonly codes: Repository<StoredCode>;
+  readonly reminders: Repository<ReminderRecord>;
+  readonly resets: Repository<ResetRecord>;
+  readonly boosts: Repository<BoostRecord>;
+
+  constructor(private readonly connection: Connection = sharedConnection()) {
+    this.subscriptions = new Repository(connection, SUBSCRIPTIONS);
+    this.codes = new Repository(connection, CODES);
+    this.reminders = new Repository(connection, REMINDERS);
+    this.resets = new Repository(connection, RESETS);
+    this.boosts = new Repository(connection, BOOSTS);
+  }
+
+  get kind(): 'postgres' | 'sqlite' {
+    return this.connection.kind;
   }
 
   async init(): Promise<void> {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS license_subscriptions (
-        discord_user_id TEXT PRIMARY KEY,
-        expires_at BIGINT NOT NULL,
-        trial_granted_at BIGINT
-      );
-      CREATE TABLE IF NOT EXISTS license_codes (
-        id TEXT PRIMARY KEY,
-        discord_user_id TEXT NOT NULL,
-        challenge INTEGER NOT NULL,
-        tier INTEGER NOT NULL,
-        created_at BIGINT NOT NULL
-      );
-    `);
-    // Add the trial column to a table created by an earlier version.
-    await this.pool.query('ALTER TABLE license_subscriptions ADD COLUMN IF NOT EXISTS trial_granted_at BIGINT');
-    // One row per reminder sent, keyed to the end date it was about, so adding days starts a fresh set.
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS license_reminders (
-        discord_user_id TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        expires_at BIGINT NOT NULL,
-        sent_at BIGINT NOT NULL,
-        PRIMARY KEY (discord_user_id, kind, expires_at)
-      );
-    `);
-    // One row per member whose code usage the owner reset: the time of the last reset.
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS license_code_resets (
-        discord_user_id TEXT PRIMARY KEY,
-        reset_at BIGINT NOT NULL
-      );
-    `);
-    // One row per member who has had a server-boost reward: when the last one was given, and how many.
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS license_boost_rewards (
-        discord_user_id TEXT PRIMARY KEY,
-        last_reward_at BIGINT NOT NULL,
-        rewards INTEGER NOT NULL
-      );
-    `);
-  }
-
-  async claimBoostReward(discordUserId: string, now: number, everyMs: number): Promise<boolean> {
-    const result = await this.pool.query(
-      `INSERT INTO license_boost_rewards (discord_user_id, last_reward_at, rewards) VALUES ($1, $2, 1)
-       ON CONFLICT (discord_user_id) DO UPDATE SET last_reward_at = excluded.last_reward_at, rewards = license_boost_rewards.rewards + 1
-       WHERE license_boost_rewards.last_reward_at <= $3
-       RETURNING discord_user_id`,
-      [discordUserId, now, now - everyMs],
-    );
-    return (result.rowCount ?? 0) > 0;
-  }
-
-  async codeUsageResetAt(discordUserId: string): Promise<number> {
-    const result = await this.pool.query('SELECT reset_at FROM license_code_resets WHERE discord_user_id = $1', [discordUserId]);
-    return result.rows.length > 0 ? Number(result.rows[0].reset_at) : 0;
-  }
-
-  async resetCodeUsage(discordUserId: string, at: number): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO license_code_resets (discord_user_id, reset_at) VALUES ($1, $2)
-       ON CONFLICT (discord_user_id) DO UPDATE SET reset_at = excluded.reset_at`,
-      [discordUserId, at],
-    );
+    for (const repository of [this.subscriptions, this.codes, this.reminders, this.resets, this.boosts]) await repository.ensure();
   }
 
   async getExpiry(discordUserId: string): Promise<number | null> {
-    const result = await this.pool.query('SELECT expires_at FROM license_subscriptions WHERE discord_user_id = $1', [discordUserId]);
-    return result.rows.length > 0 ? Number(result.rows[0].expires_at) : null;
+    return (await this.subscriptions.first({ discordUserId }))?.expiresAt ?? null;
   }
 
   async setExpiry(discordUserId: string, expiresAt: number): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO license_subscriptions (discord_user_id, expires_at) VALUES ($1, $2)
-       ON CONFLICT (discord_user_id) DO UPDATE SET expires_at = EXCLUDED.expires_at`,
-      [discordUserId, expiresAt],
-    );
+    await this.subscriptions.upsert({ discordUserId, expiresAt });
   }
 
   async hasHadTrial(discordUserId: string): Promise<boolean> {
-    const result = await this.pool.query('SELECT trial_granted_at FROM license_subscriptions WHERE discord_user_id = $1', [discordUserId]);
-    return result.rows.length > 0 && result.rows[0].trial_granted_at !== null;
+    return ((await this.subscriptions.first({ discordUserId }))?.trialGrantedAt ?? null) !== null;
   }
 
   async grantTrial(discordUserId: string, expiresAt: number): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO license_subscriptions (discord_user_id, expires_at, trial_granted_at) VALUES ($1, $2, $3)
-       ON CONFLICT (discord_user_id) DO UPDATE SET expires_at = EXCLUDED.expires_at,
-         trial_granted_at = COALESCE(license_subscriptions.trial_granted_at, EXCLUDED.trial_granted_at)`,
-      [discordUserId, expiresAt, Date.now()],
-    );
+    // The first trial's date is kept: a member gets one trial, ever.
+    await this.subscriptions.upsert({ discordUserId, expiresAt, trialGrantedAt: Date.now() }, { keep: ['trialGrantedAt'] });
   }
 
-  async hasCode(discordUserId: string, challenge: number): Promise<boolean> {
-    const result = await this.pool.query('SELECT 1 FROM license_codes WHERE discord_user_id = $1 AND challenge = $2 LIMIT 1', [
-      discordUserId,
-      challenge,
-    ]);
-    return result.rows.length > 0;
+  async hasCode(discordUserId: string, challenge: number, game?: GameId): Promise<boolean> {
+    return this.codes.exists({ discordUserId, challenge, game });
   }
 
-  async countCodesSince(discordUserId: string, since: number): Promise<number> {
-    const result = await this.pool.query('SELECT COUNT(*) AS total FROM license_codes WHERE discord_user_id = $1 AND created_at >= $2', [
-      discordUserId,
-      since,
-    ]);
-    return Number(result.rows[0].total);
+  async countCodesSince(discordUserId: string, since: number, game?: GameId): Promise<number> {
+    return this.codes.count({ discordUserId, createdAt: { gte: since }, game });
   }
 
-  async recordCode(discordUserId: string, challenge: number, tier: number): Promise<void> {
-    await this.pool.query('INSERT INTO license_codes (id, discord_user_id, challenge, tier, created_at) VALUES ($1, $2, $3, $4, $5)', [
-      randomUUID(),
-      discordUserId,
-      challenge,
-      tier,
-      Date.now(),
-    ]);
+  async recordCode(discordUserId: string, challenge: number, tier: number, game: GameId = DEFAULT_GAME_ID): Promise<void> {
+    await this.codes.insert({ id: randomUUID(), discordUserId, challenge, tier, createdAt: Date.now(), game });
+  }
+
+  async listCodesSince(discordUserId: string, since: number, game?: GameId): Promise<CodeRecord[]> {
+    return (await this.codes.list({ discordUserId, createdAt: { gte: since }, game }, { orderBy: 'createdAt' })).map(withoutId);
   }
 
   async listSubscriptions(): Promise<SubscriptionRecord[]> {
-    const result = await this.pool.query(
-      'SELECT discord_user_id, expires_at, trial_granted_at FROM license_subscriptions ORDER BY expires_at ASC',
-    );
-    return result.rows.map((row) => ({
-      discordUserId: row.discord_user_id,
-      expiresAt: Number(row.expires_at),
-      trialGrantedAt: row.trial_granted_at === null ? null : Number(row.trial_granted_at),
-    }));
+    return this.subscriptions.list({}, { orderBy: 'expiresAt' });
   }
 
-  async listCodesSince(discordUserId: string, since: number): Promise<CodeRecord[]> {
-    const result = await this.pool.query(
-      'SELECT discord_user_id, challenge, tier, created_at FROM license_codes WHERE discord_user_id = $1 AND created_at >= $2 ORDER BY created_at ASC',
-      [discordUserId, since],
-    );
-    return result.rows.map((row) => ({
-      discordUserId: row.discord_user_id,
-      challenge: Number(row.challenge),
-      tier: Number(row.tier),
-      createdAt: Number(row.created_at),
-    }));
-  }
-
-  async listRecentCodes(limit: number): Promise<CodeRecord[]> {
-    const result = await this.pool.query(
-      'SELECT discord_user_id, challenge, tier, created_at FROM license_codes ORDER BY created_at DESC LIMIT $1',
-      [limit],
-    );
-    return result.rows.map((row) => ({
-      discordUserId: row.discord_user_id,
-      challenge: Number(row.challenge),
-      tier: Number(row.tier),
-      createdAt: Number(row.created_at),
-    }));
+  async listRecentCodes(limit: number, game?: GameId): Promise<CodeRecord[]> {
+    return (await this.codes.list({ game }, { orderBy: 'createdAt', descending: true, limit })).map(withoutId);
   }
 
   async getSubscription(discordUserId: string): Promise<SubscriptionRecord | null> {
-    const result = await this.pool.query(
-      'SELECT discord_user_id, expires_at, trial_granted_at FROM license_subscriptions WHERE discord_user_id = $1',
-      [discordUserId],
-    );
-    const row = result.rows[0];
-    if (!row) return null;
-    return {
-      discordUserId: row.discord_user_id,
-      expiresAt: Number(row.expires_at),
-      trialGrantedAt: row.trial_granted_at === null ? null : Number(row.trial_granted_at),
-    };
+    return this.subscriptions.first({ discordUserId });
   }
 
-  async latestCodeFor(discordUserId: string): Promise<CodeRecord | null> {
-    const result = await this.pool.query(
-      'SELECT discord_user_id, challenge, tier, created_at FROM license_codes WHERE discord_user_id = $1 ORDER BY created_at DESC LIMIT 1',
-      [discordUserId],
-    );
-    const row = result.rows[0];
-    if (!row) return null;
-    return { discordUserId: row.discord_user_id, challenge: Number(row.challenge), tier: Number(row.tier), createdAt: Number(row.created_at) };
-  }
-
-  async hasReminder(discordUserId: string, kind: string, expiresAt: number): Promise<boolean> {
-    const result = await this.pool.query(
-      'SELECT 1 FROM license_reminders WHERE discord_user_id = $1 AND kind = $2 AND expires_at = $3 LIMIT 1',
-      [discordUserId, kind, expiresAt],
-    );
-    return result.rows.length > 0;
-  }
-
-  async recordReminder(discordUserId: string, kind: string, expiresAt: number): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO license_reminders (discord_user_id, kind, expires_at, sent_at) VALUES ($1, $2, $3, $4)
-       ON CONFLICT DO NOTHING`,
-      [discordUserId, kind, expiresAt, Date.now()],
-    );
-  }
-}
-
-class SqliteLicenseStore implements LicenseStore {
-  readonly kind = 'sqlite' as const;
-  private db!: import('better-sqlite3').Database;
-
-  async init(): Promise<void> {
-    // Imported here so a Postgres deployment never opens the SQLite file.
-    this.db = (await import('../database/client.js')).db;
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS licenseSubscriptions (
-        discordUserId TEXT PRIMARY KEY,
-        expiresAt INTEGER NOT NULL,
-        trialGrantedAt INTEGER
-      );
-      CREATE TABLE IF NOT EXISTS licenseCodes (
-        id TEXT PRIMARY KEY,
-        discordUserId TEXT NOT NULL,
-        challenge INTEGER NOT NULL,
-        tier INTEGER NOT NULL,
-        createdAt INTEGER NOT NULL
-      );
-    `);
-    // Add the trial column to a table created by an earlier version (throws if it is already there).
-    try {
-      this.db.exec('ALTER TABLE licenseSubscriptions ADD COLUMN trialGrantedAt INTEGER');
-    } catch {
-      // column already present
-    }
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS licenseReminders (
-        discordUserId TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        expiresAt INTEGER NOT NULL,
-        sentAt INTEGER NOT NULL,
-        PRIMARY KEY (discordUserId, kind, expiresAt)
-      );
-      CREATE TABLE IF NOT EXISTS licenseCodeResets (
-        discordUserId TEXT PRIMARY KEY,
-        resetAt INTEGER NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS licenseBoostRewards (
-        discordUserId TEXT PRIMARY KEY,
-        lastRewardAt INTEGER NOT NULL,
-        rewards INTEGER NOT NULL
-      );
-    `);
-  }
-
-  async claimBoostReward(discordUserId: string, now: number, everyMs: number): Promise<boolean> {
-    const row = this.db
-      .prepare(
-        `INSERT INTO licenseBoostRewards (discordUserId, lastRewardAt, rewards) VALUES (?, ?, 1)
-         ON CONFLICT(discordUserId) DO UPDATE SET lastRewardAt = excluded.lastRewardAt, rewards = rewards + 1
-         WHERE lastRewardAt <= ?
-         RETURNING discordUserId`,
-      )
-      .get(discordUserId, now, now - everyMs);
-    return row !== undefined;
+  async latestCodeFor(discordUserId: string, game?: GameId): Promise<CodeRecord | null> {
+    const latest = await this.codes.first({ discordUserId, game }, { orderBy: 'createdAt', descending: true });
+    return latest ? withoutId(latest) : null;
   }
 
   async codeUsageResetAt(discordUserId: string): Promise<number> {
-    const row = this.db.prepare('SELECT resetAt FROM licenseCodeResets WHERE discordUserId = ?').get(discordUserId) as { resetAt: number } | undefined;
-    return row ? row.resetAt : 0;
+    return (await this.resets.first({ discordUserId }))?.resetAt ?? 0;
   }
 
   async resetCodeUsage(discordUserId: string, at: number): Promise<void> {
-    this.db
-      .prepare('INSERT INTO licenseCodeResets (discordUserId, resetAt) VALUES (?, ?) ON CONFLICT(discordUserId) DO UPDATE SET resetAt = excluded.resetAt')
-      .run(discordUserId, at);
+    await this.resets.upsert({ discordUserId, resetAt: at });
   }
 
-  async getExpiry(discordUserId: string): Promise<number | null> {
-    const row = this.db.prepare('SELECT expiresAt FROM licenseSubscriptions WHERE discordUserId = ?').get(discordUserId) as
-      | { expiresAt: number }
-      | undefined;
-    return row ? row.expiresAt : null;
-  }
-
-  async setExpiry(discordUserId: string, expiresAt: number): Promise<void> {
-    this.db
-      .prepare(
-        `INSERT INTO licenseSubscriptions (discordUserId, expiresAt) VALUES (?, ?)
-         ON CONFLICT (discordUserId) DO UPDATE SET expiresAt = excluded.expiresAt`,
+  async claimBoostReward(discordUserId: string, now: number, everyMs: number): Promise<boolean> {
+    // Not plain CRUD: the update happens only when the last reward is old enough, decided inside the one statement.
+    const { table } = this.boosts;
+    const member = this.boosts.column('discordUserId');
+    const last = this.boosts.column('lastRewardAt');
+    const rewards = this.boosts.column('rewards');
+    const claimed = await this.connection.db
+      .insertInto(table)
+      .values(this.boosts.toRow({ discordUserId, lastRewardAt: now, rewards: 1 }))
+      .onConflict((conflict) =>
+        conflict
+          .column(member)
+          .doUpdateSet({ [last]: sql.ref(`excluded.${last}`), [rewards]: sql`${sql.ref(`${table}.${rewards}`)} + 1` })
+          .where(sql.ref(`${table}.${last}`), '<=', now - everyMs),
       )
-      .run(discordUserId, expiresAt);
-  }
-
-  async hasHadTrial(discordUserId: string): Promise<boolean> {
-    const row = this.db.prepare('SELECT trialGrantedAt FROM licenseSubscriptions WHERE discordUserId = ?').get(discordUserId) as
-      | { trialGrantedAt: number | null }
-      | undefined;
-    return row !== undefined && row.trialGrantedAt !== null;
-  }
-
-  async grantTrial(discordUserId: string, expiresAt: number): Promise<void> {
-    this.db
-      .prepare(
-        `INSERT INTO licenseSubscriptions (discordUserId, expiresAt, trialGrantedAt) VALUES (?, ?, ?)
-         ON CONFLICT (discordUserId) DO UPDATE SET expiresAt = excluded.expiresAt,
-           trialGrantedAt = COALESCE(licenseSubscriptions.trialGrantedAt, excluded.trialGrantedAt)`,
-      )
-      .run(discordUserId, expiresAt, Date.now());
-  }
-
-  async hasCode(discordUserId: string, challenge: number): Promise<boolean> {
-    return this.db.prepare('SELECT 1 FROM licenseCodes WHERE discordUserId = ? AND challenge = ?').get(discordUserId, challenge) !== undefined;
-  }
-
-  async countCodesSince(discordUserId: string, since: number): Promise<number> {
-    const row = this.db.prepare('SELECT COUNT(*) AS total FROM licenseCodes WHERE discordUserId = ? AND createdAt >= ?').get(discordUserId, since) as {
-      total: number;
-    };
-    return row.total;
-  }
-
-  async recordCode(discordUserId: string, challenge: number, tier: number): Promise<void> {
-    this.db
-      .prepare('INSERT INTO licenseCodes (id, discordUserId, challenge, tier, createdAt) VALUES (?, ?, ?, ?, ?)')
-      .run(randomUUID(), discordUserId, challenge, tier, Date.now());
-  }
-
-  async listSubscriptions(): Promise<SubscriptionRecord[]> {
-    return this.db
-      .prepare('SELECT discordUserId, expiresAt, trialGrantedAt FROM licenseSubscriptions ORDER BY expiresAt ASC')
-      .all() as SubscriptionRecord[];
-  }
-
-  async listCodesSince(discordUserId: string, since: number): Promise<CodeRecord[]> {
-    return this.db
-      .prepare('SELECT discordUserId, challenge, tier, createdAt FROM licenseCodes WHERE discordUserId = ? AND createdAt >= ? ORDER BY createdAt ASC')
-      .all(discordUserId, since) as CodeRecord[];
-  }
-
-  async listRecentCodes(limit: number): Promise<CodeRecord[]> {
-    return this.db
-      .prepare('SELECT discordUserId, challenge, tier, createdAt FROM licenseCodes ORDER BY createdAt DESC LIMIT ?')
-      .all(limit) as CodeRecord[];
-  }
-
-  async getSubscription(discordUserId: string): Promise<SubscriptionRecord | null> {
-    const row = this.db
-      .prepare('SELECT discordUserId, expiresAt, trialGrantedAt FROM licenseSubscriptions WHERE discordUserId = ?')
-      .get(discordUserId) as SubscriptionRecord | undefined;
-    return row ?? null;
-  }
-
-  async latestCodeFor(discordUserId: string): Promise<CodeRecord | null> {
-    const row = this.db
-      .prepare('SELECT discordUserId, challenge, tier, createdAt FROM licenseCodes WHERE discordUserId = ? ORDER BY createdAt DESC LIMIT 1')
-      .get(discordUserId) as CodeRecord | undefined;
-    return row ?? null;
+      .returning(member)
+      .executeTakeFirst();
+    return claimed !== undefined;
   }
 
   async hasReminder(discordUserId: string, kind: string, expiresAt: number): Promise<boolean> {
-    return (
-      this.db.prepare('SELECT 1 FROM licenseReminders WHERE discordUserId = ? AND kind = ? AND expiresAt = ?').get(discordUserId, kind, expiresAt) !==
-      undefined
-    );
+    return this.reminders.exists({ discordUserId, kind, expiresAt });
   }
 
   async recordReminder(discordUserId: string, kind: string, expiresAt: number): Promise<void> {
-    this.db
-      .prepare('INSERT OR IGNORE INTO licenseReminders (discordUserId, kind, expiresAt, sentAt) VALUES (?, ?, ?, ?)')
-      .run(discordUserId, kind, expiresAt, Date.now());
+    await this.reminders.insertIfAbsent({ discordUserId, kind, expiresAt, sentAt: Date.now() });
   }
 }
 
 export function createLicenseStore(): LicenseStore {
-  if (/^postgres(ql)?:\/\//i.test(env.DATABASE_URL)) return new PostgresLicenseStore(env.DATABASE_URL);
-  return new SqliteLicenseStore();
+  return new LicenseRecords();
 }

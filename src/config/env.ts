@@ -20,6 +20,9 @@ const envSchema = z.object({
   INFO_RULES_CHANNEL_ID: z.string().optional(),
   LICENSE_CHANNEL_ID: z.string().optional(),
   LICENSE_SECRET: z.string().optional(),
+  // Each game's script has its own key, so a code for one game never unlocks another (DayZ uses LICENSE_SECRET).
+  LICENSE_SECRET_BF6: z.string().optional(),
+  LICENSE_SECRET_GTAV: z.string().optional(),
   LICENSE_ADMIN_CHANNEL_ID: z.string().optional(),
   SETTINGS_CHANNEL_ID: z.string().optional(),
   WELCOME_CHANNEL_ID: z.string().optional(),

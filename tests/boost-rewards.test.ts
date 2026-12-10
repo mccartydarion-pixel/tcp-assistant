@@ -1,38 +1,22 @@
-import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import Database from 'better-sqlite3';
 import { MessageType } from 'discord.js';
 import { ANNOUNCEMENT_QUEUE } from '../src/announcements/queue.js';
+import { memoryConnection } from './helpers/databases.js';
 
 // These modules read the bot's environment when they load, so give them the values they need first.
 process.env.DISCORD_TOKEN ??= 'test-token';
 process.env.DISCORD_CLIENT_ID ??= 'test-client';
 process.env.DISCORD_GUILD_ID ??= 'test-guild';
 const { BOOST_REWARD_DAYS, BOOST_REWARD_EVERY_MS, boostRewardText, isBoostMessage, startedBoosting } = await import('../src/license/boostRewards.js');
-const { createLicenseStore } = await import('../src/license/licenseStore.js');
+const { LicenseRecords } = await import('../src/license/licenseStore.js');
 
 const DAY = 24 * 60 * 60 * 1000;
 
-type MemoryDb = { exec(sql: string): unknown; prepare(sql: string): { get(...values: unknown[]): unknown } };
-
-/** An in-memory SQLite database: better-sqlite3 where its native module is built, else Node's own (same API). */
-async function memoryDb(): Promise<MemoryDb> {
-  try {
-    return new Database(':memory:');
-  } catch {
-    // Through Node's require: the test runner's bundler does not know this newer built-in module.
-    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as { DatabaseSync: new (path: string) => MemoryDb };
-    return new DatabaseSync(':memory:');
-  }
-}
-
-/** The SQLite licence store on an in-memory database, with only the boost table (init would open the real file). */
+/** The license records on a fresh in-memory database. */
 async function memoryStore() {
-  const store = createLicenseStore();
-  const db = await memoryDb();
-  db.exec('CREATE TABLE licenseBoostRewards (discordUserId TEXT PRIMARY KEY, lastRewardAt INTEGER NOT NULL, rewards INTEGER NOT NULL)');
-  (store as unknown as { db: MemoryDb }).db = db;
-  return { store, db };
+  const store = new LicenseRecords(memoryConnection());
+  await store.init();
+  return { store };
 }
 
 describe('server boost reward', () => {
@@ -72,7 +56,7 @@ describe('server boost reward', () => {
 
 describe('boost reward records', () => {
   it('gives the first one, then nothing until 30 days have passed', async () => {
-    const { store, db } = await memoryStore();
+    const { store } = await memoryStore();
     const t0 = Date.UTC(2026, 9, 25);
     expect(await store.claimBoostReward('u1', t0, BOOST_REWARD_EVERY_MS)).toBe(true);
     // A second event for the same boost, and boosting again a week later, add nothing.
@@ -83,8 +67,7 @@ describe('boost reward records', () => {
     expect(await store.claimBoostReward('u1', t0 + 30 * DAY, BOOST_REWARD_EVERY_MS)).toBe(true);
     expect(await store.claimBoostReward('u1', t0 + 45 * DAY, BOOST_REWARD_EVERY_MS)).toBe(false);
     expect(await store.claimBoostReward('u1', t0 + 60 * DAY, BOOST_REWARD_EVERY_MS)).toBe(true);
-    const row = db.prepare('SELECT lastRewardAt, rewards FROM licenseBoostRewards WHERE discordUserId = ?').get('u1');
-    expect({ ...(row as object) }).toEqual({ lastRewardAt: t0 + 60 * DAY, rewards: 3 });
+    expect(await store.boosts.first({ discordUserId: 'u1' })).toEqual({ discordUserId: 'u1', lastRewardAt: t0 + 60 * DAY, rewards: 3 });
   });
 
   it('keeps each member separate', async () => {

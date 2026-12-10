@@ -49,6 +49,7 @@ T.C.P. Assistant is a production-ready Discord support bot for the Tactical Comp
 - `INFO_OVERVIEW_CHANNEL_ID`, `INFO_FAQ_CHANNEL_ID`, `INFO_DISCLAIMER_CHANNEL_ID`, `INFO_RULES_CHANNEL_ID` (optional; the four info channels the bot keeps its own post in, see Info channels below; each defaults to the server's own channel, so set one only to move it)
 - `LICENSE_CHANNEL_ID` (optional; the channel that holds the licence generator panel)
 - `LICENSE_SECRET` (needed for the generator; six comma-separated numbers that must match the key built into the script)
+- `LICENSE_SECRET_BF6`, `LICENSE_SECRET_GTAV` (optional; the Battlefield 6 and GTA V scripts' own keys, in the same form, so a code made for one game never unlocks another. Not used by the panels yet)
 - `LICENSE_ADMIN_CHANNEL_ID` (optional; a private channel for the owner's licence panel)
 - `LICENSE_MEMBER_ROLE_ID` (optional; the role given to a member when they generate a code)
 - `SETTINGS_CHANNEL_ID` (optional; the channel where members share their T.C.P setups)
@@ -108,6 +109,7 @@ When the power-ups are used up, the script shows a new number. Ending a member's
 - The arithmetic lives in `src/license/licenseCode.ts` and is mirrored in the script. Change one and the other must change too.
 - `LICENSE_MAX_CODES` is how many new numbers a member may get codes for in a day. Asking again for the same number does not count.
 - Subscriptions and issued codes are stored in Postgres when `DATABASE_URL` starts with `postgres://` or `postgresql://`. Otherwise they go in the local SQLite file `data/tcp.db`, which a redeploy clears.
+- One Premium membership covers every game, so a subscription belongs to the member; each code is stored with the game it was made for (`license_codes.game`; every code made before there were other games is DayZ's). The games are listed in `src/games/registry.ts`.
 - The bot needs View Channel, Send Messages, Embed Links and Read Message History in both channels.
 
 ## Owner panel: reports and announcements
@@ -379,6 +381,12 @@ npm start
 ```bash
 npm test
 ```
+
+The record tests (`tests/records.test.ts`) run on an in-memory SQLite database, and also on a real Postgres in memory when PGlite is installed (`npm i --no-save @electric-sql/pglite`); without it the Postgres half is reported as skipped. Railway keeps the records in Postgres, so run it after changing a record store.
+
+## Records (licenses, Premium files, payments)
+
+The license, Premium-file and payment records share one connection (`src/database/database.ts`) and one generic store, `Repository` (`src/database/repository.ts`, on Kysely): a store describes each table once (its fields, columns and types) and gets create, read, update and delete that run unchanged on Postgres and SQLite. On start each table is made when missing and missing columns are added; nothing already there is changed or dropped, so the tables an earlier version made in Postgres are used as they are. Queries that are not plain CRUD (the boost reward's one-statement claim) are written in the store with Kysely. Tickets, reviews, announcements and the small state store still have their own SQL.
 
 ## Railway deployment
 
