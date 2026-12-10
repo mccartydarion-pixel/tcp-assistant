@@ -322,12 +322,12 @@ export function paidResetTimes(stored: number | number[] | undefined): number[] 
   return Number(stored) > 0 ? [Number(stored)] : [];
 }
 
-async function paidResetsOf(userId: string, game: GameId): Promise<number[]> {
+export async function paidResetsOf(userId: string, game: GameId): Promise<number[]> {
   return paidResetTimes((await paidResets.read().catch(() => ({}) as Record<string, number | number[]>))[paidResetKey(userId, game)]);
 }
 
 /** Since when a member's codes for this game count toward its daily limit: the last day, the owner's reset or a paid one. */
-async function dailySince(records: LicenseStore, userId: string, now: number, game: GameId): Promise<number> {
+export async function dailySince(records: LicenseStore, userId: string, now: number, game: GameId): Promise<number> {
   const paid = (await paidResetsOf(userId, game)).at(-1) ?? 0;
   return Math.max(await usageSince(records, userId, now - DAY_MS), paid);
 }

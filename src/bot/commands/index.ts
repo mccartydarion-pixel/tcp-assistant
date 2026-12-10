@@ -18,6 +18,7 @@ import { GAMES } from '../../games/registry.js';
 import { handleAnnouncementsCommand } from '../../announcements/announcements.js';
 import { handleAuditCommand } from '../../premium/eliteAudit.js';
 import { handleStatsCommand } from '../../owner/stats.js';
+import { handleRecordsCommand } from '../../owner/records.js';
 import { handleSettingsTemplateCommand } from '../../settings/settingsPanel.js';
 import { handleHoursCommand } from '../../tickets/supportHours.js';
 import { handleLeaderboardCommand, handleTicTacToeCommand } from '../../fun/ticTacToe.js';
@@ -164,6 +165,12 @@ export function createCommands(
     .addSubcommand((command) => command.setName('audit').setDescription('Owner: who holds the Elite role without a subscription or days'))
     .addSubcommand((command) =>
       command
+        .setName('records')
+        .setDescription('Owner: what the bot has stored, per table or for one member (only you see it)')
+        .addUserOption((option) => option.setName('member').setDescription("Show everything stored about this member").setRequired(false)),
+    )
+    .addSubcommand((command) =>
+      command
         .setName('hours')
         .setDescription('Owner: set the support hours shown on the ticket panel (no options: show them)')
         .addStringOption((option) => option.setName('from').setDescription('Opening time, for example 10:00 or 10am').setRequired(false).setMaxLength(10))
@@ -234,6 +241,10 @@ export function createCommands(
         }
         if (subcommand === 'stats') {
           await handleStatsCommand(interaction);
+          return;
+        }
+        if (subcommand === 'records') {
+          await handleRecordsCommand(interaction);
           return;
         }
         if (subcommand === 'audit') {

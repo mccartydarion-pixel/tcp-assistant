@@ -191,6 +191,15 @@ export class Repository<R extends object> {
     return Number(row?.total ?? 0);
   }
 
+  /** The largest value of a number field among the matching records (null when none match or all are null). */
+  async max(field: Field<R>, where: Where<R> = {}): Promise<number | null> {
+    const row = (await this.applyWhere(
+      this.db.selectFrom(this.spec.table).select((eb: any) => eb.fn.max(this.column(field)).as('top')),
+      where,
+    ).executeTakeFirst()) as { top: number | string | bigint | null } | undefined;
+    return row?.top === null || row?.top === undefined ? null : Number(row.top);
+  }
+
   async insert(record: R): Promise<void> {
     await this.db.insertInto(this.spec.table).values(this.toRow(record)).execute();
   }
