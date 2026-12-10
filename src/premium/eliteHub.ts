@@ -19,7 +19,7 @@ import { plainName } from '../bot/roles.js';
 import { notice } from '../bot/embeds.js';
 import { LICENSE_BUTTON_ID, memberLicenceEmbed } from '../license/licensePanel.js';
 import { manageButton, paymentButtons, paymentsEnabled, planButtons, yearlyPriceText } from '../payments/stripeBilling.js';
-import { eliteRole, eliteWelcomeChannel, premiumAvailable, premiumDownloadButton } from './premium.js';
+import { eliteRole, eliteWelcomeChannel, premiumDownloadButtons, premiumGames } from './premium.js';
 
 // The Elite Hub: a channel only Elite Supporters (and the owner) can see, with one panel for everything about
 // their Premium: their plan, renewing or changing it, the script and their unlock codes. The buttons other than
@@ -47,7 +47,7 @@ export function buildEliteHubPanel() {
           `➕ **Subscribe${yearly ? ' / Yearly' : ''}:** start your plan again if it has ended${yearly ? `, or go yearly (${yearly})` : ''}. Every payment adds its days to your license.`,
         ]
       : ['🔁 **Renew:** open a support ticket.']),
-    ...(premiumAvailable() ? ['⬇️ **Download Premium:** the newest Premium script, sent to you privately.'] : []),
+    ...(premiumGames().length > 0 ? ['⬇️ **Download Premium:** the newest Premium script for each game, sent to you privately.'] : []),
     '🔓 **Generate:** your unlock code. Load the script, press X (A on Xbox) and type the number you see.',
     '',
     '🚀 **Free month:** boost the server and a month is added to your plan, and another every 30 days you stay boosted.',
@@ -61,7 +61,7 @@ export function eliteHubRows(): ActionRowBuilder<ButtonBuilder>[] {
   const use = [
     new ButtonBuilder().setCustomId(ELITE_PLAN_ID).setLabel('My plan').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(LICENSE_BUTTON_ID).setLabel('Generate').setStyle(ButtonStyle.Success),
-    ...(premiumAvailable() ? [premiumDownloadButton()] : []),
+    ...premiumDownloadButtons().slice(0, 3),
   ];
   const manage = manageButton();
   const rows = [use, planButtons(), manage ? [manage] : []];

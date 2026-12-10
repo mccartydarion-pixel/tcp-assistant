@@ -51,7 +51,7 @@ describe('script status cards', () => {
 describe('Battlefield 6 while it is being worked on', () => {
   it('shows Updating with its note until the team switches it', () => {
     const status = effectiveStatus(bf6, undefined);
-    expect(cardTitle(bf6, status)).toBe('🟡 Battlefield 6 · T.C.P is UPDATING');
+    expect(cardTitle(bf6, status)).toBe('🟡 Battlefield 6 · T.C.P Premium is UPDATING');
     expect(cardDescription(bf6, status)).toMatch(/Still being worked on/);
     // Switched to Online, the default "being worked on" note goes; a note of the team's own stays.
     expect(effectiveStatus(bf6, { state: 'online' })).toMatchObject({ state: 'online', note: '' });

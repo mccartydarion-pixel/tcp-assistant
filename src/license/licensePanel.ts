@@ -31,7 +31,7 @@ import { notice } from '../bot/embeds.js';
 import { ANNOUNCE_BUTTON_ID, ANNOUNCE_FLYER_BUTTON_ID } from '../owner/announcer.js';
 import { manageButton, paymentButtons, paymentsEnabled, planButtons, priceText, renewsAutomatically, resetButton, resetPriceText, subscriptionSummary, yearlyPriceText } from '../payments/stripeBilling.js';
 import { jsonStore } from '../database/jsonStore.js';
-import { eliteRoleName, isEliteMember, premiumAvailable, premiumDownloadButton, setEliteRole } from '../premium/premium.js';
+import { eliteRoleName, isEliteMember, premiumDownloadButtons, setEliteRole } from '../premium/premium.js';
 import { DEFAULT_GAME_ID, GAMES, gameById, gameOfId, idForGame, licenseChannelId, type Game, type GameId } from '../games/registry.js';
 
 const PREFIX = 'tcp-license:';
@@ -125,7 +125,7 @@ export function buildLicensePanel() {
 export function licencePanelRows(): ActionRowBuilder<ButtonBuilder>[] {
   const use = [
     new ButtonBuilder().setCustomId(LICENSE_BUTTON_ID).setLabel('Generate').setStyle(ButtonStyle.Success),
-    ...(paymentsEnabled() && premiumAvailable() ? [premiumDownloadButton()] : []),
+    ...(paymentsEnabled() ? premiumDownloadButtons().slice(0, 4) : []),
   ];
   const plans = planButtons();
   const manage = manageButton();

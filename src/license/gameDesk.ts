@@ -102,7 +102,7 @@ export function buildGameDesk(game: Game) {
     generateButton(game.id),
     myLicenseButton(game.id),
     // The Premium file is DayZ's for now; another game's download comes with its own upload.
-    ...(game.id === DEFAULT_GAME_ID && premiumAvailable() ? [premiumDownloadButton()] : []),
+    ...(premiumAvailable(game.id) ? [premiumDownloadButton(game.id)] : []),
     ...(manage ? [manage] : []),
   ];
   const reset = bigResetButton(game.id);

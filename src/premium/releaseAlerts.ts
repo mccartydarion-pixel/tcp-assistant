@@ -1,6 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ChannelType, type Client, type TextChannel } from 'discord.js';
 import { env } from '../config/env.js';
-import { licenseChannelId } from '../games/registry.js';
+import { DEFAULT_GAME_ID, gameById, licenseChannelId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { fetchSendableChannel } from '../bot/panels.js';
 import { tcpEmbed, type Tone } from '../bot/embeds.js';
@@ -38,21 +38,24 @@ function hubChannel(client: Client): TextChannel | null {
 }
 
 /** The card posted in the Elite Hub for a new release. */
-export function releaseCard(release: Pick<ReleaseInfo, 'notes' | 'fileName' | 'uploadedAt'>) {
+export function releaseCard(release: Pick<ReleaseInfo, 'notes' | 'fileName' | 'uploadedAt' | 'game'>) {
+  const game = gameById(release.game ?? DEFAULT_GAME_ID);
   const lines = [
-    `A new **T.C.P Premium** build is out (${release.fileName}, <t:${Math.floor(release.uploadedAt / 1000)}:f>).`,
+    `A new **${game.premiumName}** build is out (${release.fileName}, <t:${Math.floor(release.uploadedAt / 1000)}:f>).`,
     '',
     release.notes.trim() ? release.notes.trim().slice(0, 3000) : 'Press **Download Premium** below for your copy.',
     '',
     'Press **Download Premium** for your own copy, add it to Zen Studio and program it to your slot. Your unlock code keeps working.',
   ];
   return {
-    embeds: [tcpEmbed({ title: '🚀 T.C.P Premium updated', tone: 'success', description: lines.join('\n') })],
-    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(premiumDownloadButton())],
+    embeds: [tcpEmbed({ title: `🚀 ${game.premiumName} updated`, tone: 'success', description: lines.join('\n') })],
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(premiumDownloadButton(release.game && release.game !== DEFAULT_GAME_ID ? release.game : undefined))],
   };
 }
 
 export async function announceRelease(client: Client, release: ReleaseInfo): Promise<void> {
+  const gameId = release.game ?? DEFAULT_GAME_ID;
+  const game = gameById(gameId);
   const hub = hubChannel(client);
   let posted = false;
   if (hub) {
@@ -78,15 +81,15 @@ export async function announceRelease(client: Client, release: ReleaseInfo): Pro
   const { members, complete } = await roleMembers(guild, role);
   const recipients = members.filter((member) => member.id !== env.OWNER_USER_ID);
   logger.info(`[TCP Releases] Sending ${release.fileName} to ${recipients.length} Elite Supporters`);
-  const news = whatsNewEmbed(release.notes, release.fileName);
+  const news = whatsNewEmbed(release.notes, release.fileName, gameId);
   let sent = 0;
   const closed: string[] = [];
   for (const member of recipients) {
     try {
-      const message = premiumFileMessage(await personalCopy(member.id), licenseChannelId());
+      const message = premiumFileMessage(await personalCopy(member.id, gameId), licenseChannelId(gameId), gameId);
       await member.send({
         ...message,
-        embeds: [tcpEmbed({ title: '🚀 New T.C.P Premium build', tone: 'success', description: 'Your own copy of the new build is attached.' }), ...(news ? [news] : []), ...message.embeds],
+        embeds: [tcpEmbed({ title: `🚀 New ${game.premiumName} build`, tone: 'success', description: 'Your own copy of the new build is attached.' }), ...(news ? [news] : []), ...message.embeds],
       });
       sent += 1;
     } catch (error) {

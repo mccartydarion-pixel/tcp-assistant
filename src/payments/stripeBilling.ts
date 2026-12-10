@@ -6,7 +6,7 @@ import { fetchSendableChannel } from '../bot/panels.js';
 import { notice, tcpEmbed, type Tone } from '../bot/embeds.js';
 import { createPaymentStore, type PaymentStore } from './paymentStore.js';
 import { describeSubscription, formatPrice, isLive, isProrationLine, paymentReceipt, periodDays, planChangeReceipt, type SubscriptionRecord } from './paymentRules.js';
-import { premiumAvailable, premiumDownloadButton } from '../premium/premium.js';
+import { premiumDownloadButtons } from '../premium/premium.js';
 import { DEFAULT_GAME_ID, gameById, gameOfId, idForGame, isGameId, licenseChannelId, type GameId } from '../games/registry.js';
 
 // T.C.P Premium through Stripe: a monthly subscription, and optionally a yearly one (STRIPE_YEARLY_PRICE_ID).
@@ -164,11 +164,8 @@ export function manageButton(): ButtonBuilder | null {
 /** The plan, Manage subscription and Download Premium buttons in one row, for replies; null when payments are off. */
 export function paymentButtons(): ActionRowBuilder<ButtonBuilder> | null {
   if (!paymentsEnabled()) return null;
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    ...planButtons(),
-    manageButton()!,
-    ...(premiumAvailable() ? [premiumDownloadButton()] : []),
-  );
+  // A row holds five buttons: the downloads (one per game with a Premium file) fill what the plans leave.
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(...[...planButtons(), manageButton()!, ...premiumDownloadButtons()].slice(0, 5));
 }
 
 /** One Stripe subscription as the owner's stats and the daily Elite check need it. Times in ms. */

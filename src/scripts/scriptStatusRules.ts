@@ -39,7 +39,7 @@ export interface ScriptConfig {
   channelId: string;
   /** The banner GIFs: assets/status/tcp-status-<slug>-<state>.gif. */
   slug: string;
-  /** The DayZ script: Download Premium is the bot's own (Elite Supporters, personal copies). */
+  /** A Premium script: its Download Premium is the bot's own (Elite Supporters, personal copies), once its file is uploaded with /tcp release. */
   premium: boolean;
   defaults: Partial<ScriptStatus>;
 }
@@ -67,9 +67,10 @@ export const SCRIPTS: readonly ScriptConfig[] = [
     name: 'Battlefield 6',
     channelId: '1569930663346446386',
     slug: 'bf6',
-    premium: false,
-    // Still being worked on (the owner, 2026-11-11): /tcp script switches it to Online when it ships.
-    defaults: { edition: 'T.C.P', device: 'Cronus Zen', state: 'updating', note: 'Still being worked on: the T.C.P Battlefield 6 script is on its way.' },
+    // Premium, with its own code lock (the owner, 2026-12-10). Still being worked on (2026-11-11): its first
+    // /tcp release (game: Battlefield 6) puts it Online, or /tcp script does.
+    premium: true,
+    defaults: { edition: 'T.C.P Premium', device: 'Cronus Zen', state: 'updating', note: 'Still being worked on: the T.C.P Battlefield 6 script is on its way.' },
   },
   { key: 'gta5', name: 'GTA V', channelId: '1570136255306404084', slug: 'gta5', premium: false, defaults: { edition: 'T.C.P', device: 'Cronus Zen' } },
 ];

@@ -14,6 +14,7 @@ import { answerMessages, notice, tcpEmbed } from '../embeds.js';
 import { serverMapFor } from '../../server/serverMap.js';
 import { ticketAudience } from '../../tickets/ticketSystem.js';
 import { handleReleaseCommand, handleSyncCommand, handleTraceCommand } from '../../premium/premium.js';
+import { GAMES } from '../../games/registry.js';
 import { handleAnnouncementsCommand } from '../../announcements/announcements.js';
 import { handleAuditCommand } from '../../premium/eliteAudit.js';
 import { handleStatsCommand } from '../../owner/stats.js';
@@ -62,9 +63,16 @@ export function createCommands(
     .addSubcommand((command) =>
       command
         .setName('release')
-        .setDescription('Owner: upload the Premium script, or see which one is live')
+        .setDescription('Owner: upload a game\'s Premium script, or see which one is live')
         .addAttachmentOption((option) =>
-          option.setName('file').setDescription('T.C.P Premium.gpc from the Premium folder (the scrambled build)').setRequired(false),
+          option.setName('file').setDescription('The scrambled Premium build from the Premium folder').setRequired(false),
+        )
+        .addStringOption((option) =>
+          option
+            .setName('game')
+            .setDescription('Which game the script is for (default: DayZ)')
+            .addChoices(...GAMES.map((game) => ({ name: game.name, value: game.id })))
+            .setRequired(false),
         )
         .addStringOption((option) =>
           option.setName('notes').setDescription("What changed (sent to Elite Supporters with the file)").setMaxLength(1500).setRequired(false),
@@ -144,7 +152,11 @@ export function createCommands(
         .setName('settings-template')
         .setDescription('Owner: post a card with every setting at its factory default in the settings channel')
         .addStringOption((option) =>
-          option.setName('version').setDescription('Which version').setRequired(true).addChoices({ name: 'Premium', value: 'Premium' }, { name: 'Free', value: 'Free' }),
+          option
+            .setName('version')
+            .setDescription('Which version')
+            .setRequired(true)
+            .addChoices({ name: 'DayZ Premium', value: 'Premium' }, { name: 'DayZ Free', value: 'Free' }, { name: 'Battlefield 6', value: 'Battlefield 6' }),
         )
         .addStringOption((option) => option.setName('notes').setDescription('Optional notes shown on the card').setRequired(false).setMaxLength(500)),
     )

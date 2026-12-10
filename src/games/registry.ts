@@ -40,6 +40,25 @@ export class Game {
     return this.id === DEFAULT_GAME_ID ? 'release' : `release:${this.id}`;
   }
 
+  /** The product's name on cards and DMs: "T.C.P Premium" for DayZ (as it always was), "T.C.P Battlefield 6" otherwise. */
+  get premiumName(): string {
+    return this.id === DEFAULT_GAME_ID ? 'T.C.P Premium' : `T.C.P ${this.name}`;
+  }
+
+  /** The scrambled release the owner uploads with /tcp release, as its build tool names it. */
+  get releaseFileName(): string {
+    return this.id === DEFAULT_GAME_ID ? 'T.C.P Premium.gpc' : `T.C.P ${this.name} Premium.gpc`;
+  }
+
+  /**
+   * The words the game's build tool writes in the first line of its scrambled release ("T.C.P BATTLEFIELD 6"), by
+   * which an upload is checked to be for this game. DayZ's release has no such line; a DayZ upload must carry no
+   * other game's.
+   */
+  get releaseHeader(): string | null {
+    return this.id === DEFAULT_GAME_ID ? null : `T.C.P ${this.name.toUpperCase()}`;
+  }
+
   /** The game's script channel, where its status card and license tools are. */
   get scriptChannelId(): string | undefined {
     return scriptOf(this.id)?.channelId;

@@ -5,10 +5,19 @@
 // script's factory_reset_settings() and its DEFAULT_* defines, checked 2026-12-01); ranges and steps are the menu's.
 // Labels are unique within a version and match the field names of the cards posted before this layout, so those
 // cards still get a How to apply guide.
+//
+// Battlefield 6 (2026-12-10) is its own version: its one list menu, as tools/check_bf6.py's DEFAULTS and RANGE and
+// the script's defines have it (T.C.P_Battlefield6_Gen1_Licensed.gpc). Its five slots each have the same rows, so
+// their labels carry the slot ("PRIMARY · Vertical") and the card's line the row alone (short).
 
-export const VERSIONS = ['Premium', 'Free'] as const;
+export const VERSIONS = ['Premium', 'Free', 'Battlefield 6'] as const;
 export type Version = (typeof VERSIONS)[number];
 export type SettingValue = number | string;
+
+/** The game a version is for. */
+export const GAME_OF: Record<Version, string> = { Premium: 'DayZ', Free: 'DayZ', 'Battlefield 6': 'Battlefield 6' };
+/** How a version is named where the game is not obvious (the version pick). */
+export const VERSION_LABEL: Record<Version, string> = { Premium: 'DayZ Premium', Free: 'DayZ Free', 'Battlefield 6': 'Battlefield 6 Premium' };
 
 export interface SettingDef {
   key: string;
@@ -17,6 +26,8 @@ export interface SettingDef {
   /** The name on the Zen's menu. */
   menu: string;
   kind: 'toggle' | 'number' | 'choice';
+  /** The name on the card's line, where the group's title already says where it is (Battlefield 6's slots). */
+  short?: string;
   def: SettingValue;
   min?: number;
   max?: number;
@@ -240,8 +251,58 @@ export const FREE_GROUPS: SettingGroup[] = [
   { id: 'profiles', title: 'WEAPON PROFILES', items: [], info: 'Weapon Profile `OFF` · page 27' },
 ];
 
+// ---- Battlefield 6 ----------------------------------------------------------------------------------------
+
+/** The weapons on the Zen's weapon list, as Battlefield 6 names them (the script's GUN_ strings), and MANUAL. */
+export const BF6_GUNS = [
+  'MANUAL',
+  'AK4D', 'B36A4', 'EF88', 'KORD 6P67', 'L85A3', 'M433', 'MK 24', 'NVO-228E', 'SOR-556 MK2', 'TR-7', 'VCR-2',
+  'AK-205', 'BROD 3', 'GRT-BC', 'M277', 'M417 A2', 'M4A1', 'NSW4', 'QBZ-192', 'SG 553R', 'SOR-300SC',
+  'CZ3A1', 'KV9', 'PP-19', 'PW5A3', 'PW7A2', 'RSPR', 'SCW-10', 'SGX', 'SL9', 'UMG-40', 'USG-90',
+  'DRS-IAR', 'KTS100 MK8', 'L110', 'M/60', 'M121 A2', 'M123K', 'M240L', 'M250', 'RPK-74M', 'RPKM', 'Z84M',
+] as const;
+export const BF6_SLOTS = ['PRIMARY', 'SECONDARY', 'PROFILE 3', 'PROFILE 4', 'PROFILE 5'] as const;
+
+/** One of the five slots' rows; PRIMARY and SECONDARY also have the Gun row (the weapon list). */
+function slotGroup(id: string, title: string, withGun: boolean): SettingGroup {
+  const row = <T extends SettingDef>(setting: T, name: string): T => ({ ...setting, label: `${title} · ${name}`, menu: name, short: name });
+  return {
+    id,
+    title,
+    items: [
+      ...(withGun
+        ? [row({ ...choice(`${id}Gun`, 'Gun', 'MANUAL', BF6_GUNS), hint: 'MANUAL, or a weapon as the Zen lists it (like M4A1).' }, 'Gun')]
+        : []),
+      row(number(`${id}Rpm`, 'Fire Rate', 750, 300, 1200, { hint: withGun ? 'RPM. With a Gun picked, that gun’s own rate is used.' : 'The weapon’s rate of fire, RPM.' }), 'Fire Rate'),
+      row(toggle(`${id}Irf`, 'Rapid Fire', 'OFF'), 'Rapid Fire'),
+      row(toggle(`${id}Ar`, 'Anti-Recoil', 'ON'), 'Anti-Recoil'),
+      row(number(`${id}V`, 'Vertical', 20, 0, 100), 'Vertical'),
+      row(number(`${id}H`, 'Horizontal', 0, -50, 50), 'Horizontal'),
+    ],
+  };
+}
+
+export const BF6_GROUPS: SettingGroup[] = [
+  slotGroup('p1', 'PRIMARY', true),
+  slotGroup('p2', 'SECONDARY', true),
+  slotGroup('p3', 'PROFILE 3', false),
+  slotGroup('p4', 'PROFILE 4', false),
+  slotGroup('p5', 'PROFILE 5', false),
+  {
+    id: 'shared',
+    title: 'ALL SLOTS',
+    items: [
+      toggle('jumpFire', 'Jump Fire', 'OFF'),
+      toggle('crouchFire', 'Crouch Fire', 'OFF'),
+      toggle('autoRun', 'Auto Run', 'ON'),
+      number('adsSpeed', 'ADS Speed', 100, 25, 100, { step: 5, hint: 'Left/right ADS aim only; 100 changes nothing.' }),
+      { ...choice('swapTo', 'Swap To', 'SECONDARY', BF6_SLOTS), hint: 'The slot Triangle swaps PRIMARY with.' },
+    ],
+  },
+];
+
 export function groupsOf(version: Version): SettingGroup[] {
-  return version === 'Premium' ? PREMIUM_GROUPS : FREE_GROUPS;
+  return version === 'Premium' ? PREMIUM_GROUPS : version === 'Free' ? FREE_GROUPS : BF6_GROUPS;
 }
 
 export function settingsOf(version: Version): SettingDef[] {
@@ -256,8 +317,16 @@ export function defaultValues(version: Version): Record<string, SettingValue> {
   return Object.fromEntries(settingsOf(version).map((setting) => [setting.key, setting.def]));
 }
 
-/** Where a setting is on the Zen: "2 RECOIL · 2/4" on Premium, "Page 8 · 5/7" on the free version. */
+/**
+ * Where a setting is on the Zen: "2 RECOIL · 2/4" on Premium, "Page 8 · 5/7" on the free version, "Slot PRIMARY"
+ * (or "Any slot") on Battlefield 6's one list.
+ */
 export function locationOf(version: Version, key: string): string {
+  if (version === 'Battlefield 6') {
+    const group = BF6_GROUPS.find((candidate) => candidate.items.some((item) => item.key === key));
+    if (!group) return '';
+    return group.id === 'shared' ? 'Any slot' : `Slot ${group.title}`;
+  }
   if (version === 'Free') {
     const setting = findSetting('Free', key);
     if (!setting?.page) return '';
@@ -282,7 +351,14 @@ export function parseValue(setting: SettingDef, raw: string): { value: SettingVa
   if (setting.kind !== 'number') {
     const word = text.toUpperCase();
     const found = setting.choices?.find((option) => option === word);
-    return found ? { value: found } : { error: `${setting.menu} must be ${(setting.choices ?? []).join(' or ')}.` };
+    if (found) return { value: found };
+    const choices = setting.choices ?? [];
+    return {
+      error:
+        choices.length > 6
+          ? `${setting.menu} must be one of the names the Zen lists (like ${choices[choices.length > 1 ? 1 : 0]}), or ${choices[0]}.`
+          : `${setting.menu} must be ${choices.join(' or ')}.`,
+    };
   }
   const min = setting.min ?? 0;
   const max = setting.max ?? 100;

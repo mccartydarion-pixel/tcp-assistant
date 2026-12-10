@@ -12,7 +12,7 @@ import {
   type TextChannel,
 } from 'discord.js';
 import { env } from '../config/env.js';
-import { licenseChannelId } from '../games/registry.js';
+import { DEFAULT_GAME_ID, GAMES, gameById, gameOfId, idForGame, licenseChannelId, type Game, type GameId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { fetchSendableChannel } from '../bot/panels.js';
 import { notice, tcpEmbed, type Tone } from '../bot/embeds.js';
@@ -29,23 +29,38 @@ import { getState, setState } from '../database/stateStore.js';
 // Subscribers can fetch the latest upload any time with Download Premium. Every copy sent out carries the
 // member's own fingerprint (see fingerprint.ts), and /tcp trace tells the owner whose a leaked copy was.
 // Only Elite Supporters (and the owner) can generate unlock codes.
+// One Premium covers every game, and each game has its own Premium file (/tcp release game:...): Download Premium
+// carries the game in its ID ("tcp-premium:download:bf6"; the base ID alone is DayZ's, as it always was).
 const PREFIX = 'tcp-premium:';
 export const PREMIUM_DOWNLOAD_ID = `${PREFIX}download`;
 const MAX_FILE_BYTES = 2_000_000;
 
 let store: PremiumStore | null = null;
-let current: PremiumFile | null = null;
+/** Each game's current upload. */
+const files = new Map<GameId, PremiumFile>();
 let isSubscriber: (discordUserId: string) => Promise<boolean> = async () => false;
 let onRelease: (release: ReleaseInfo) => Promise<void> = async () => {};
-/** What changed in the current upload, as the owner wrote it with /tcp release. */
-let latestNotes = '';
-/** The current upload's notes (the DayZ status card's Changelog). */
-export function premiumReleaseNotes(): string {
-  return latestNotes;
+/** What changed in each game's current upload, as the owner wrote it with /tcp release. */
+const notesByGame = new Map<GameId, string>();
+/** The current upload's notes (the game's status card Changelog). */
+export function premiumReleaseNotes(game: GameId = DEFAULT_GAME_ID): string {
+  return notesByGame.get(game) ?? '';
+}
+
+/** This game's current upload, or null when none is uploaded yet. */
+function fileOf(game: GameId = DEFAULT_GAME_ID): PremiumFile | null {
+  return files.get(game) ?? null;
+}
+
+/** The games whose Premium file is uploaded, in the registry's order. */
+export function premiumGames(): Game[] {
+  return GAMES.filter((game) => files.has(game.id));
 }
 
 /** One upload of the Premium script, kept in the state store so Download Premium can say what changed. */
 export interface ReleaseInfo {
+  /** The game the file is for; DayZ when left out (every release recorded before there were other games). */
+  game?: GameId;
   sha256: string;
   fileName: string;
   notes: string;
@@ -64,24 +79,33 @@ let onUploaded: () => Promise<void> = async () => {};
  * key and every real name in it; the debug, play and free builds are readable too. The scrambled release has
  * only z-names.
  */
-export function checkRelease(fileName: string, text: string): { ok: true } | { ok: false; reason: string } {
-  if (!/\.gpc$/i.test(fileName)) return { ok: false, reason: 'That is not a .gpc file. Upload **T.C.P Premium.gpc** (in the Premium folder).' };
+export function checkRelease(fileName: string, text: string, gameId: GameId = DEFAULT_GAME_ID): { ok: true } | { ok: false; reason: string } {
+  const game = gameById(gameId);
+  const wanted = `**${game.releaseFileName}** (in the Premium folder)`;
+  if (!/\.gpc$/i.test(fileName)) return { ok: false, reason: `That is not a .gpc file. Upload ${wanted}.` };
   if (/LICENSE_KEY|license_(update|guard|match|ok)|\btcp_frame\b/i.test(text)) {
     return {
       ok: false,
-      reason:
-        'That file is readable, not scrambled. The readable release has your real license key in it and must never be given out. Upload the scrambled **T.C.P Premium.gpc** (in the Premium folder) (built with `--license --scramble`).',
+      reason: `That file is readable, not scrambled. The readable release has your real license key in it and must never be given out. Upload the scrambled ${wanted}.`,
     };
   }
   const scrambledDefines = text.match(/^define z[0-9a-f]+\s*=/gm)?.length ?? 0;
   if (scrambledDefines < 50) {
-    return { ok: false, reason: 'That does not look like the scrambled T.C.P release. Upload **T.C.P Premium.gpc** (in the Premium folder) (built with `--license --scramble`).' };
+    return { ok: false, reason: `That does not look like the scrambled T.C.P release. Upload ${wanted}.` };
+  }
+  // Each game's build tool names the game in the scrambled release's first line (DayZ's names none), so a file
+  // uploaded for the wrong game is refused before anyone is sent it.
+  const head = text.slice(0, 400);
+  const named = GAMES.find((other) => other.releaseHeader !== null && head.includes(other.releaseHeader));
+  if ((named?.id ?? DEFAULT_GAME_ID) !== game.id) {
+    return { ok: false, reason: `That is the ${named?.name ?? 'DayZ'} script, not the ${game.name} one. Upload ${wanted}, or pick ${named?.name ?? 'DayZ'} in **game**.` };
   }
   return { ok: true };
 }
 
-export function premiumAvailable(): boolean {
-  return current !== null;
+/** Whether this game's Premium file is uploaded (DayZ when left out). */
+export function premiumAvailable(game: GameId = DEFAULT_GAME_ID): boolean {
+  return files.has(game);
 }
 
 export async function initPremium(
@@ -100,14 +124,16 @@ export async function initPremium(
     const opened = createPremiumStore();
     await opened.init();
     store = opened;
-    current = await opened.get();
     const releases = await getState<ReleaseInfo[]>(RELEASES_KEY, []);
-    latestNotes = releases.find((release) => release.sha256 === current?.sha256)?.notes ?? '';
-    logger.info(
-      current
-        ? `[TCP Premium] Script ready: ${current.fileName} (${current.content.length} bytes, uploaded ${new Date(current.uploadedAt).toISOString()})`
-        : '[TCP Premium] No premium script uploaded yet; the owner uploads it with /tcp release.',
-    );
+    for (const game of GAMES) {
+      const file = await opened.get(game.id);
+      if (!file) continue;
+      files.set(game.id, file);
+      notesByGame.set(game.id, releases.find((release) => release.sha256 === file.sha256)?.notes ?? '');
+      const label = game.id === DEFAULT_GAME_ID ? '' : ` (${game.name})`;
+      logger.info(`[TCP Premium] Script ready${label}: ${file.fileName} (${file.content.length} bytes, uploaded ${new Date(file.uploadedAt).toISOString()})`);
+    }
+    if (!files.has(DEFAULT_GAME_ID)) logger.info('[TCP Premium] No premium script uploaded yet; the owner uploads it with /tcp release.');
   } catch (error) {
     logger.error({ err: error }, '[TCP Premium ERROR] Could not open the premium file records.');
   }
@@ -199,11 +225,12 @@ export function eliteWelcomeMessage(member: { id: string; displayName: string; a
   };
 }
 
-export function premiumFileMessage(file: Pick<PremiumFile, 'fileName' | 'content'>, licenceChannelId?: string) {
+export function premiumFileMessage(file: Pick<PremiumFile, 'fileName' | 'content'>, licenceChannelId?: string, gameId: GameId = DEFAULT_GAME_ID) {
+  const game = gameById(gameId);
   return {
     embeds: [
       tcpEmbed({
-        title: 'Your T.C.P Premium script',
+        title: `Your ${game.premiumName} script`,
         tone: 'success',
         description: [
           '`1` Add the attached file to Zen Studio and program it to a slot on your Cronus Zen.',
@@ -212,7 +239,9 @@ export function premiumFileMessage(file: Pick<PremiumFile, 'fileName' | 'content
             ? `\`3\` Get your code with **Generate** in <#${licenceChannelId}> and enter it on the Zen.`
             : '`3` Get your code with **Generate** on the license panel and enter it on the Zen.',
           '',
-          'Keep this file to yourself: it only unlocks with your own code, and every copy is personal to the member it was sent to. When a new version comes out, press **Download Premium** on the license panel.',
+          gameId === DEFAULT_GAME_ID
+            ? 'Keep this file to yourself: it only unlocks with your own code, and every copy is personal to the member it was sent to. When a new version comes out, press **Download Premium** on the license panel.'
+            : `Keep this file to yourself: it only unlocks with your own ${game.name} code, and every copy is personal to the member it was sent to. When a new version comes out, press **Download Premium** in the ${game.name} script channel.`,
         ].join('\n'),
       }),
     ],
@@ -222,10 +251,10 @@ export function premiumFileMessage(file: Pick<PremiumFile, 'fileName' | 'content
 
 // ---- fingerprinted copies --------------------------------------------------------------------------
 
-/** This member's own copy of the current upload, with their fingerprint in it. */
-export async function personalCopy(discordUserId: string): Promise<{ fileName: string; content: Buffer }> {
-  if (!current || !store) throw new Error('No premium script uploaded');
-  const file = current;
+/** This member's own copy of the game's current upload, with their fingerprint in it. */
+export async function personalCopy(discordUserId: string, game: GameId = DEFAULT_GAME_ID): Promise<{ fileName: string; content: Buffer }> {
+  const file = fileOf(game);
+  if (!file || !store) throw new Error(`No ${gameById(game).name} premium script uploaded`);
   const text = file.content.toString('utf8');
   let mark = await store.getMark(discordUserId, file.sha256);
   for (let attempt = 0; !mark && attempt < 5; attempt += 1) {
@@ -244,18 +273,20 @@ export async function personalCopy(discordUserId: string): Promise<{ fileName: s
 export async function inspectPremiumText(fileName: string, content: Buffer): Promise<{ owners: MarkRecord[]; looksLikeRelease: boolean; ownUpload: boolean }> {
   const text = content.toString('utf8');
   const owners = store ? findOwners(text, await store.listMarks()) : [];
-  // The scrambled release, or any readable premium build (Workshop, Gen 8, F.A.S.T. or licence code in it; the
-  // free build has none of these, the build tool makes sure of it).
+  // Any game's scrambled release, or any readable premium build (Workshop, Gen 8, F.A.S.T. or licence code in it;
+  // the free build has none of these, the build tool makes sure of it).
   const readablePremium = /\bpat_[a-z]|\bgen8_[a-z]|\bfast_shape\b|\bLICENSE_KEY_/.test(text);
-  const looksLikeRelease = readablePremium || checkRelease(fileName.replace(/\.txt$/i, '.gpc'), text).ok;
-  const ownUpload = current !== null && createHash('sha256').update(content).digest('hex') === current.sha256;
+  const asGpc = fileName.replace(/\.txt$/i, '.gpc');
+  const looksLikeRelease = readablePremium || GAMES.some((game) => checkRelease(asGpc, text, game.id).ok);
+  const sha = createHash('sha256').update(content).digest('hex');
+  const ownUpload = [...files.values()].some((file) => file.sha256 === sha);
   return { owners, looksLikeRelease, ownUpload };
 }
 
 /** The "what's new" card for a release, or null when the owner wrote no notes. */
-export function whatsNewEmbed(notes: string, fileName?: string) {
+export function whatsNewEmbed(notes: string, fileName?: string, game: GameId = DEFAULT_GAME_ID) {
   if (!notes.trim()) return null;
-  return tcpEmbed({ title: "What's new in T.C.P Premium", tone: 'success', description: notes.slice(0, 3500), ...(fileName ? { footer: fileName } : {}) });
+  return tcpEmbed({ title: `What's new in ${gameById(game).premiumName}`, tone: 'success', description: notes.slice(0, 3500), ...(fileName ? { footer: fileName } : {}) });
 }
 
 /** Whose copies a file came from: every member whose fingerprint is in it. */
@@ -298,22 +329,25 @@ async function welcomeElite(client: Client, discordUserId: string, first: boolea
     result.hasRole = Boolean(member && role && member.roles.cache.has(role.id));
     if (!first) return result;
 
+    // One Premium covers every game: each game's uploaded script, as its own DM.
     let delivered = false;
-    if (current) {
+    const uploaded = premiumGames();
+    for (const game of uploaded) {
       try {
         const user = member?.user ?? (await client.users.fetch(discordUserId));
-        await user.send(premiumFileMessage(await personalCopy(discordUserId), licenseChannelId()));
+        await user.send(premiumFileMessage(await personalCopy(discordUserId, game.id), licenseChannelId(game.id), game.id));
         delivered = true;
         result.scriptSent = true;
       } catch (error) {
-        logger.info({ err: error }, `[TCP Premium] Could not DM the script to ${discordUserId}`);
+        logger.info({ err: error }, `[TCP Premium] Could not DM the ${game.name} script to ${discordUserId}`);
+        break;
       }
     }
     if (!delivered) {
       await ownerLog(
         client,
         'Premium script not delivered',
-        current
+        uploaded.length > 0
           ? `<@${discordUserId}> has DMs closed, so the script could not be sent. They can press **Download Premium** on the license panel.`
           : `<@${discordUserId}> paid, but no script is uploaded yet. Upload it with \`/tcp release\`; they can then press **Download Premium**.`,
         'warning',
@@ -362,7 +396,7 @@ export async function handleSyncCommand(interaction: ChatInputCommandInteraction
   const role = eliteRoleName(interaction.client);
   const lines = [
     result.inServer ? (result.hasRole ? `✅ Has the **${role}** role.` : `❌ Could not give the **${role}** role: check Manage Roles and that the bot's role sits above it.`) : '❌ Not in the server.',
-    result.scriptSent ? '✅ Premium script sent by DM.' : current ? '❌ Script not sent: their DMs are closed. They can press **Download Premium**.' : '❌ Script not sent: none uploaded yet (`/tcp release`).',
+    result.scriptSent ? '✅ Premium script sent by DM.' : premiumGames().length > 0 ? '❌ Script not sent: their DMs are closed. They can press **Download Premium**.' : '❌ Script not sent: none uploaded yet (`/tcp release`).',
     result.welcomePosted ? '✅ Welcome posted in the elite welcome channel.' : '❌ No welcome posted: the elite welcome channel was not found, or the bot cannot post there.',
   ];
   await interaction.editReply({ ...notice(lines.join('\n'), { title: `Synced ${target.username}`, tone: 'success' }), allowedMentions: { parse: [] } });
@@ -394,12 +428,31 @@ export async function setEliteRole(client: Client, discordUserId: string, on: bo
 
 // ---- download button and /tcp release ---------------------------------------------------------------
 
-export function premiumDownloadButton(): ButtonBuilder {
-  return new ButtonBuilder().setCustomId(PREMIUM_DOWNLOAD_ID).setLabel('Download Premium').setStyle(ButtonStyle.Success);
+/** Download Premium for one game (DayZ when left out: the ID it always had). */
+export function premiumDownloadButton(game?: GameId, label = 'Download Premium'): ButtonBuilder {
+  return new ButtonBuilder()
+    .setCustomId(game ? idForGame(PREMIUM_DOWNLOAD_ID, game) : PREMIUM_DOWNLOAD_ID)
+    .setLabel(label)
+    .setStyle(ButtonStyle.Success);
+}
+
+/**
+ * Download Premium for every game with an uploaded file, for the panels that serve all games (the Elite Hub, the
+ * license channel, payment replies): one "Download Premium" while only DayZ's is up, "Download DayZ",
+ * "Download Battlefield 6" once there are several.
+ */
+export function premiumDownloadButtons(): ButtonBuilder[] {
+  const games = premiumGames();
+  if (games.length === 1 && games[0]!.id === DEFAULT_GAME_ID) return [premiumDownloadButton()];
+  return games.map((game) => premiumDownloadButton(game.id, games.length === 1 ? `Download ${game.name} Premium` : `Download ${game.name}`));
 }
 
 export async function handlePremiumInteraction(interaction: Interaction): Promise<boolean> {
-  if (!interaction.isButton() || interaction.customId !== PREMIUM_DOWNLOAD_ID) return false;
+  if (!interaction.isButton()) return false;
+  const game = gameOfId(interaction.customId, PREMIUM_DOWNLOAD_ID);
+  if (!game) return false;
+  const current = fileOf(game);
+  const { name } = gameById(game);
   await interaction.deferReply({ ephemeral: true });
   const owner = Boolean(env.OWNER_USER_ID) && interaction.user.id === env.OWNER_USER_ID;
   const allowed = owner || (await isEliteMember(interaction.client, interaction.user.id)) || (await isSubscriber(interaction.user.id));
@@ -410,22 +463,26 @@ export async function handlePremiumInteraction(interaction: Interaction): Promis
     return true;
   }
   if (!current) {
-    await interaction.editReply(notice('The Premium script has not been uploaded yet. The owner has been told; please check back soon.', { tone: 'warning' }));
-    await ownerLog(interaction.client, 'Premium script missing', `<@${interaction.user.id}> pressed Download Premium, but no script is uploaded. Use \`/tcp release\`.`, 'warning');
+    await interaction.editReply(
+      notice(game === DEFAULT_GAME_ID ? 'The Premium script has not been uploaded yet. The owner has been told; please check back soon.' : `The ${name} Premium script is not out yet. Watch the ${name} script channel: it appears there when it is.`, {
+        tone: 'warning',
+      }),
+    );
+    await ownerLog(interaction.client, 'Premium script missing', `<@${interaction.user.id}> pressed Download Premium for ${name}, but no ${name} script is uploaded. Use \`/tcp release\`.`, 'warning');
     return true;
   }
   let copy;
   try {
-    copy = await personalCopy(interaction.user.id);
+    copy = await personalCopy(interaction.user.id, game);
   } catch (error) {
     logger.error({ err: error }, `[TCP Premium ERROR] Could not prepare a copy for ${interaction.user.id}`);
     await interaction.editReply(notice('Your copy could not be prepared just now. Please try again in a minute.', { tone: 'danger' }));
     return true;
   }
-  const message = premiumFileMessage(copy, licenseChannelId());
-  const news = whatsNewEmbed(latestNotes);
+  const message = premiumFileMessage(copy, licenseChannelId(game), game);
+  const news = whatsNewEmbed(premiumReleaseNotes(game), undefined, game);
   await interaction.editReply(news ? { ...message, embeds: [news, ...message.embeds] } : message);
-  logger.info(`[TCP Premium] ${interaction.user.id} downloaded ${current.fileName}`);
+  logger.info(`[TCP Premium] ${interaction.user.id} downloaded ${current.fileName}${game === DEFAULT_GAME_ID ? '' : ` (${name})`}`);
   return true;
 }
 
@@ -452,8 +509,10 @@ export async function handleTraceCommand(interaction: ChatInputCommandInteractio
   }
   const content = Buffer.from(await response.arrayBuffer());
   const owners = findOwners(content.toString('utf8'), await store.listMarks());
+  const live = [...files.entries()];
   if (owners.length === 0) {
-    const yours = current !== null && createHash('sha256').update(content).digest('hex') === current.sha256;
+    const sha = createHash('sha256').update(content).digest('hex');
+    const yours = live.some(([, file]) => file.sha256 === sha);
     await interaction.editReply(
       notice(
         yours
@@ -465,7 +524,10 @@ export async function handleTraceCommand(interaction: ChatInputCommandInteractio
     return;
   }
   const lines = owners.map((mark) => {
-    const version = current && mark.fileSha === current.sha256 ? 'the current upload' : `an older upload (\`${mark.fileSha.slice(0, 12)}\`)`;
+    const liveFor = live.find(([, file]) => file.sha256 === mark.fileSha)?.[0];
+    const version = liveFor
+      ? `the current ${liveFor === DEFAULT_GAME_ID ? '' : `${gameById(liveFor).name} `}upload`
+      : `an older upload (\`${mark.fileSha.slice(0, 12)}\`)`;
     return `• <@${mark.discordUserId}> (\`${mark.discordUserId}\`): their copy of ${version}, first sent <t:${Math.floor(mark.createdAt / 1000)}:R>.`;
   });
   if (owners.length > 1) lines.push('', "More than one fingerprint: this copy was put together from several members' copies.");
@@ -487,15 +549,22 @@ export async function handleReleaseCommand(interaction: ChatInputCommandInteract
     await interaction.editReply(notice('The premium file records are not open. Check the bot log.', { tone: 'danger' }));
     return;
   }
+  const chosen = interaction.options.getString('game');
+  const gameId: GameId = chosen && GAMES.some((game) => game.id === chosen) ? (chosen as GameId) : DEFAULT_GAME_ID;
+  const game = gameById(gameId);
+  const current = fileOf(gameId);
   const attachment = interaction.options.getAttachment('file');
   if (!attachment) {
     await interaction.editReply(
       current
         ? notice(
             `**${current.fileName}**, ${current.content.length.toLocaleString('en-US')} bytes, uploaded <t:${Math.floor(current.uploadedAt / 1000)}:R> (fingerprint \`${current.sha256.slice(0, 12)}\`).\nTo replace it, run \`/tcp release\` again with the new file attached.`,
-            { title: 'Premium script', tone: 'success' },
+            { title: `${game.name} Premium script`, tone: 'success' },
           )
-        : notice('No premium script uploaded yet. Run `/tcp release` and attach **T.C.P Premium.gpc** (in the Premium folder).', { title: 'Premium script', tone: 'warning' }),
+        : notice(`No ${game.name} Premium script uploaded yet. Run \`/tcp release\` with **game** ${game.name} and attach **${game.releaseFileName}** (in the Premium folder).`, {
+            title: `${game.name} Premium script`,
+            tone: 'warning',
+          }),
     );
     return;
   }
@@ -509,7 +578,7 @@ export async function handleReleaseCommand(interaction: ChatInputCommandInteract
     return;
   }
   const content = Buffer.from(await response.arrayBuffer());
-  const check = checkRelease(attachment.name, content.toString('utf8'));
+  const check = checkRelease(attachment.name, content.toString('utf8'), gameId);
   if (!check.ok) {
     await interaction.editReply(notice(check.reason, { title: 'Not saved', tone: 'danger' }));
     return;
@@ -525,11 +594,11 @@ export async function handleReleaseCommand(interaction: ChatInputCommandInteract
   const changed = current?.sha256 !== file.sha256;
   const notes = (interaction.options.getString('notes') ?? '').trim();
   const notify = interaction.options.getBoolean('notify') ?? true;
-  await store.save(file);
-  current = file;
+  await store.save(file, gameId);
+  files.set(gameId, file);
   if (changed) {
-    latestNotes = notes;
-    const release: ReleaseInfo = { sha256: file.sha256, fileName: file.fileName, notes, uploadedAt: file.uploadedAt, notify };
+    notesByGame.set(gameId, notes);
+    const release: ReleaseInfo = { game: gameId, sha256: file.sha256, fileName: file.fileName, notes, uploadedAt: file.uploadedAt, notify };
     const releases = await getState<ReleaseInfo[]>(RELEASES_KEY, []);
     await setState(RELEASES_KEY, [release, ...releases].slice(0, RELEASES_KEPT)).catch((error: unknown) =>
       logger.warn({ err: error }, '[TCP Premium] Could not record the release notes'),
@@ -537,20 +606,20 @@ export async function handleReleaseCommand(interaction: ChatInputCommandInteract
     // In the background: sending every Elite Supporter their copy takes a while.
     void onRelease(release).catch((error: unknown) => logger.error({ err: error }, '[TCP Premium ERROR] The release alert failed'));
   }
-  // The first upload adds Download Premium to the licence panel.
+  // A game's first upload adds its Download Premium to the panels.
   if (first) await onUploaded().catch((error: unknown) => logger.warn({ err: error }, '[TCP Premium] Could not refresh the license panel'));
-  logger.info(`[TCP Premium] Owner uploaded ${file.fileName} (${content.length} bytes, ${file.sha256.slice(0, 12)})`);
+  logger.info(`[TCP Premium] Owner uploaded ${file.fileName} for ${game.name} (${content.length} bytes, ${file.sha256.slice(0, 12)})`);
   await interaction.editReply(
     notice(
       [
-        `**${file.fileName}** is now the Premium script (${content.length.toLocaleString('en-US')} bytes, fingerprint \`${file.sha256.slice(0, 12)}\`).`,
+        `**${file.fileName}** is now the ${game.name} Premium script (${content.length.toLocaleString('en-US')} bytes, fingerprint \`${file.sha256.slice(0, 12)}\`).`,
         !changed
           ? 'It is the same file as before, so nobody was sent anything.'
           : notify
             ? 'Every Elite Supporter is being sent their own copy by DM now, with your notes, and the Elite Hub gets the update. The log channel says when it is done.'
             : 'Nobody was messaged (notify: False). The Elite Hub gets the update, and everyone subscribed can get it with **Download Premium**.',
       ].join('\n'),
-      { title: 'Premium script saved', tone: 'success' },
+      { title: `${game.name} Premium script saved`, tone: 'success' },
     ),
   );
 }

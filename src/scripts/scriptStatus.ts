@@ -20,7 +20,8 @@ import { getBrandIcon, notice, tcpEmbed } from '../bot/embeds.js';
 import { fetchSendableChannel, findPanel } from '../bot/panels.js';
 import { isOwnerId, isStaffMember } from '../bot/staff.js';
 import { jsonStore } from '../database/jsonStore.js';
-import { PREMIUM_DOWNLOAD_ID, premiumReleaseNotes, type ReleaseInfo } from '../premium/premium.js';
+import { premiumAvailable, premiumDownloadButton, premiumReleaseNotes, type ReleaseInfo } from '../premium/premium.js';
+import { DEFAULT_GAME_ID, isGameId, type GameId } from '../games/registry.js';
 import { startTicket } from '../tickets/ticketSystem.js';
 import {
   SCRIPTS,
@@ -68,7 +69,8 @@ function cardView(script: ScriptConfig, status: ScriptStatus) {
     .setImage(`attachment://${banner}`)
     .setFooter(icon ? { text: 'Status set by the T.C.P team · updates live', iconURL: icon } : { text: 'Status set by the T.C.P team · updates live' });
   const buttons: ButtonBuilder[] = [];
-  if (script.premium) buttons.push(new ButtonBuilder().setCustomId(PREMIUM_DOWNLOAD_ID).setLabel('Download Premium').setEmoji('⬇️').setStyle(ButtonStyle.Primary));
+  const game = premiumGameOf(script);
+  if (game) buttons.push(premiumDownloadButton(game === DEFAULT_GAME_ID ? undefined : game).setEmoji('⬇️').setStyle(ButtonStyle.Primary));
   else if (status.download) buttons.push(new ButtonBuilder().setURL(status.download).setLabel('Download').setEmoji('⬇️').setStyle(ButtonStyle.Link));
   buttons.push(
     new ButtonBuilder().setCustomId(`${PREFIX}log:${script.key}`).setLabel('Changelog').setEmoji('📜').setStyle(ButtonStyle.Secondary),
@@ -82,6 +84,11 @@ function cardView(script: ScriptConfig, status: ScriptStatus) {
   };
 }
 
+/** The game whose bot-served Premium file this card offers: a Premium script with its file uploaded. */
+function premiumGameOf(script: ScriptConfig): GameId | null {
+  return script.premium && isGameId(script.key) && premiumAvailable(script.key) ? script.key : null;
+}
+
 /** Posts the script's card, or edits it in place; does nothing when nothing on it changed. Never throws. */
 async function refreshCard(client: Client, script: ScriptConfig): Promise<void> {
   try {
@@ -93,7 +100,8 @@ async function refreshCard(client: Client, script: ScriptConfig): Promise<void> 
     const all = await store.read();
     const stored = all[script.key] ?? {};
     const status = effectiveStatus(script, stored);
-    const signature = cardSignature(script, status);
+    // A Premium card without its file yet has no Download Premium: redrawn when the file comes.
+    const signature = cardSignature(script, status) + (script.premium && !premiumGameOf(script) ? ':nofile' : '');
     let message: Message | undefined;
     if (stored.messageId && 'messages' in channel) message = await channel.messages.fetch(stored.messageId).catch(() => undefined);
     if (!message) message = await findPanel(client, channel, markerId(script));
@@ -116,9 +124,9 @@ export async function initScriptStatus(readyClient: Client): Promise<void> {
   for (const script of SCRIPTS) await refreshCard(readyClient, script);
 }
 
-/** A new Premium release: DayZ is Online again, with the release's date as its build and its notes as the latest changes. */
+/** A new Premium release: its game is Online again, with the release's date as its build and its notes as the latest changes. */
 export async function onPremiumRelease(release: ReleaseInfo): Promise<void> {
-  const script = SCRIPTS.find((entry) => entry.premium);
+  const script = SCRIPTS.find((entry) => entry.premium && entry.key === (release.game ?? DEFAULT_GAME_ID));
   if (!client || !script) return;
   const day = new Date(release.uploadedAt);
   const build = `${day.getUTCFullYear()}.${String(day.getUTCMonth() + 1).padStart(2, '0')}.${String(day.getUTCDate()).padStart(2, '0')}`;
@@ -191,15 +199,16 @@ export async function handleScriptCommand(interaction: ChatInputCommandInteracti
 
 function setupGuide(script: ScriptConfig): string {
   const help = env.HELP_CHANNEL_ID ? `<#${env.HELP_CHANNEL_ID}>` : 'the help channel';
-  if (script.premium) {
+  if (script.premium && isGameId(script.key)) {
+    const channel = licenseChannelId(script.key);
     return [
       `**Setting up ${script.name} · T.C.P Premium**`,
       '`1` Press **Download Premium** (Elite Supporters): your own copy arrives by DM.',
       '`2` Add it in Zen Studio and program it to a slot on your Cronus Zen.',
-      `\`3\` Load that slot. On the lock screen press **X** (**A** on Xbox) and get your code with **Generate**${licenseChannelId() ? ` in <#${licenseChannelId()}>` : ' on the license panel'}.`,
+      `\`3\` Load that slot. On the lock screen press **X** (**A** on Xbox) and get your code with **Generate**${channel ? ` in <#${channel}>` : ' on the license panel'}.`,
       '`4` Open the menu with **L2** + **OPTIONS** (**LT** + **Menu** on Xbox) and tune it there.',
       '',
-      `Recoil or aim not right? Press **🎯 Fix my aim** in ${help}.`,
+      script.key === DEFAULT_GAME_ID ? `Recoil or aim not right? Press **🎯 Fix my aim** in ${help}.` : `Questions? Ask in ${help}.`,
     ].join('\n');
   }
   return [
@@ -231,7 +240,7 @@ export async function handleScriptStatusInteraction(interaction: Interaction): P
   if (action === 'log') {
     const all = await store.read().catch(() => ({}) as Record<string, StoredCard>);
     const status = effectiveStatus(script, all[script.key]);
-    const notes = script.premium ? premiumReleaseNotes() : '';
+    const notes = script.premium && isGameId(script.key) ? premiumReleaseNotes(script.key) : '';
     const body = notes || status.changes;
     await interaction.reply({
       embeds: [

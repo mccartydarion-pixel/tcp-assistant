@@ -19,7 +19,9 @@ import { ensurePanel, fetchSendableChannel, repostPanel } from '../bot/panels.js
 import { finalNotice, notice, tcpEmbed } from '../bot/embeds.js';
 import { isOwnerId } from '../bot/staff.js';
 import {
+  GAME_OF,
   VERSIONS,
+  VERSION_LABEL,
   changedKeys,
   defaultValues,
   displayValue,
@@ -38,7 +40,8 @@ import {
 export { VERSIONS, type Version } from './settingsCatalogue.js';
 
 // Settings sharing, as a short wizard in one private message that updates as the member goes:
-//   1. version (Premium or Free), playstyle and weapon   2. the setup's name, DayZ sensitivity and notes
+//   1. version (DayZ Premium, DayZ Free or Battlefield 6), playstyle and weapon
+//   2. the setup's name, the game's in-game sensitivity and notes
 //   3. every setting of that version, starting at the factory defaults: a button per menu group opens its form.
 // The posted card shows every setting, grouped as on the Zen, with the ones changed from the default marked, and a
 // "How to apply" button that says where each changed value goes. /tcp settings-template posts the factory defaults.
@@ -61,11 +64,13 @@ const SETTINGS_COLOUR = 0xe8352b;
 export const SHARE_COOLDOWN_MS = 10 * 60 * 1000;
 const DRAFT_LIFETIME_MS = 30 * 60 * 1000;
 export const CHANGED_MARK = '✦';
-const IN_GAME_FIELD = 'DayZ in-game sensitivity';
+/** The card's field for the game's own sensitivity: "DayZ in-game sensitivity" (the cards posted before). */
+const inGameField = (version: Version) => `${GAME_OF[version]} in-game sensitivity`;
+const IN_GAME_FIELDS = new Set(VERSIONS.map(inGameField));
 const NOTES_FIELD = 'Notes';
 
 export const PLAYSTYLES = ['Close range', 'Mid range', 'Long range', 'All-round'] as const;
-export const WEAPONS = ['Assault rifle', 'SMG', 'DMR', 'Sniper', 'Shotgun', 'Pistol', 'Any gun'] as const;
+export const WEAPONS = ['Assault rifle', 'Carbine', 'SMG', 'LMG', 'DMR', 'Sniper', 'Shotgun', 'Pistol', 'Any gun'] as const;
 
 export interface SettingsDraft {
   version?: Version;
@@ -104,11 +109,14 @@ export function valuesForVersion(version: Version, previous: Record<string, Sett
 }
 
 /** Reads the setup form. The name and the in-game sensitivity are required, the notes are not. */
-export function readSetupForm(form: { name: string; inGame: string; notes: string }): { name: string; inGame: string; notes: string } | { error: string } {
+export function readSetupForm(
+  form: { name: string; inGame: string; notes: string },
+  version: Version = 'Premium',
+): { name: string; inGame: string; notes: string } | { error: string } {
   const name = form.name.trim();
   const inGame = form.inGame.trim();
   if (!name) return { error: 'Give your setup a name, for example "Long range M4".' };
-  if (!inGame) return { error: 'Add your DayZ in-game aiming sensitivity. The values only work with it.' };
+  if (!inGame) return { error: `Add your ${GAME_OF[version]} in-game aiming sensitivity. The values only work with it.` };
   return { name, inGame, notes: form.notes.trim() };
 }
 
@@ -119,9 +127,9 @@ export function cooldownMinutesLeft(last: number | undefined, now: number): numb
   return left > 0 ? Math.ceil(left / 60_000) : 0;
 }
 
-/** One line of a group on the card: `Vertical \`26\` ✦`. */
+/** One line of a group on the card: `Vertical \`26\` ✦` (a Battlefield 6 slot's rows by their short name). */
 function settingLine(setting: SettingDef, value: SettingValue, changed: boolean): string {
-  return `${setting.label} \`${displayValue(value)}\`${changed ? ` ${CHANGED_MARK}` : ''}`;
+  return `${setting.short ?? setting.label} \`${displayValue(value)}\`${changed ? ` ${CHANGED_MARK}` : ''}`;
 }
 
 /** Pads a row of inline fields to three, so the next section starts on a fresh row. */
@@ -153,7 +161,7 @@ export function buildSettingsCard(draft: SettingsDraft, author: { name: string; 
     .setFooter({
       text: draft.template
         ? `T.C.P ${version} · Factory defaults · Press How to apply to see where each setting is.`
-        : `T.C.P ${version} · Values assume a similar DayZ sensitivity. Tune one setting at a time.`,
+        : `T.C.P ${version} · Values assume a similar ${GAME_OF[version]} sensitivity. Tune one setting at a time.`,
     })
     .setTimestamp();
 
@@ -163,7 +171,7 @@ export function buildSettingsCard(draft: SettingsDraft, author: { name: string; 
     inline: true,
   }));
   const fields = padRow(groups);
-  fields.push({ name: IN_GAME_FIELD, value: draft.inGame || '—', inline: false });
+  fields.push({ name: inGameField(version), value: draft.inGame || '—', inline: false });
   if (draft.notes) fields.push({ name: NOTES_FIELD, value: draft.notes, inline: false });
   return embed.addFields(fields);
 }
@@ -177,14 +185,15 @@ const LINE = /^(.+?) `([^`]+)`/;
 
 /**
  * Reads a card back: the value shown for each setting label. Cards with every setting have one field per group,
- * a line per setting; the cards posted before (a field per value) are read too.
+ * a line per setting; the cards posted before (a field per value) are read too. A line is also kept under
+ * "GROUP · name", which is how Battlefield 6's slot rows are labelled (each slot has a Vertical).
  */
 export function readCard(fields: { name: string; value: string }[]): { values: Map<string, string>; inGame?: string; full: boolean } {
   const values = new Map<string, string>();
   let inGame: string | undefined;
   let full = false;
   for (const field of fields) {
-    if (field.name === IN_GAME_FIELD) {
+    if (IN_GAME_FIELDS.has(field.name)) {
       inGame = field.value;
       continue;
     }
@@ -192,7 +201,10 @@ export function readCard(fields: { name: string; value: string }[]): { values: M
     const lines = field.value.split('\n').map((line) => line.match(LINE)).filter((match): match is RegExpMatchArray => Boolean(match));
     if (lines.length > 0 && !/^`[^`]+`$/.test(field.value.trim())) {
       full = true;
-      for (const match of lines) values.set(match[1].trim(), match[2].trim());
+      for (const match of lines) {
+        values.set(match[1].trim(), match[2].trim());
+        values.set(`${field.name} · ${match[1].trim()}`, match[2].trim());
+      }
       continue;
     }
     const plain = field.value.replace(/`/g, '').trim();
@@ -211,6 +223,8 @@ function inferVersion(labels: string[]): Version | null {
 }
 
 const MENU_HOW: Record<Version, string> = {
+  'Battlefield 6':
+    '**On your Zen:** hold L2 + OPTIONS (LT + Menu on Xbox) to open the menu: one list. Set the **Slot** on its first row, then UP/DOWN moves between rows, LEFT/RIGHT changes a value (hold X/A for steps of 10), X/A switches ON/OFF or opens the weapon list on **Gun**, and Circle/B saves.',
   Premium:
     '**On your Zen:** hold L2 + OPTIONS (LT + Menu on Xbox) to open the menu. LEFT/RIGHT picks the group (its name is in the header), L1/R1 (LB/RB) the item, UP/DOWN sets a value (hold X/A for bigger steps), X/A switches ON/OFF, and Circle/B saves.',
   Free:
@@ -218,6 +232,7 @@ const MENU_HOW: Record<Version, string> = {
 };
 
 const FACTORY_RESET: Record<Version, string> = {
+  'Battlefield 6': 'A factory reset sets every default at once, for all five slots: in the menu, hold L1 + R1 + X for 2 seconds (LB + RB + A on Xbox).',
   Premium: 'A factory reset sets every default at once: in the menu, hold L1 + R1 + X for 2 seconds (LB + RB + A on Xbox). It keeps your Workshop recordings.',
   Free: 'A factory reset sets every default at once: in the menu, hold L1 + R1 + X for 2 seconds (LB + RB + A on Xbox). It keeps your Weapon Profiles.',
 };
@@ -226,14 +241,14 @@ const FACTORY_RESET: Record<Version, string> = {
 function guideLine(version: Version | null, setting: SettingDef, value: string): string {
   const location = version
     ? locationOf(version, setting.key)
-    : VERSIONS.map((v) => [v, locationOf(v, setting.key)] as const)
+    : (['Premium', 'Free'] as const).map((v) => [v, locationOf(v, setting.key)] as const)
         .filter(([, where]) => where)
         .map(([v, where]) => `${v} ${where}`)
         .join(' · ');
   return `\`${location}\` ${setting.menu} → **${value}**`;
 }
 
-/** Every setting of a version, or of both (by label, Premium's first) for an untagged card. */
+/** Every setting of a version, or of both DayZ versions (by label, Premium's first) for an untagged card. */
 function catalogueFor(version: Version | null): SettingDef[] {
   if (version) return settingsOf(version);
   const premium = settingsOf('Premium');
@@ -257,7 +272,9 @@ export function applyGuide(fields: { name: string; value: string }[], descriptio
       ? 'Made for **T.C.P Premium**. On the free version, copy Vertical, Horizontal and Turn Strength only.'
       : version === 'Free'
         ? 'Made for the **free version**. On Premium, copy Vertical, Horizontal and Turn Strength only.'
-        : '';
+        : version === 'Battlefield 6'
+          ? 'Made for **T.C.P Battlefield 6**. Set each slot’s rows with that slot picked on the first row.'
+          : '';
   const lines = listed.map((setting) => guideLine(version, setting, card.values.get(setting.label) ?? ''));
   const body = template
     ? ['**Where every setting is** (with its factory default):', ...lines, '', FACTORY_RESET[version ?? 'Premium']]
@@ -273,7 +290,9 @@ export function applyGuide(fields: { name: string; value: string }[], descriptio
     '',
     ...body,
     '',
-    inGame ? `Made with a DayZ in-game aiming sensitivity of **${inGame}**. If yours is different, expect to adjust Vertical.` : '',
+    inGame
+      ? `Made with a ${GAME_OF[version ?? 'Premium']} in-game aiming sensitivity of **${inGame}**. If yours is different, expect to adjust Vertical.`
+      : '',
   ]
     .join('\n')
     .trim();
@@ -288,8 +307,8 @@ export function buildSettingsPanel() {
         'Found a setup that works? Share it and help the community dial in.',
         '',
         '**How it works**',
-        '`1` Pick **Premium** or **Free**, your playstyle and weapon',
-        '`2` Name your setup and add your DayZ in-game sensitivity',
+        '`1` Pick the version (**DayZ Premium**, **DayZ Free** or **Battlefield 6**), your playstyle and weapon',
+        '`2` Name your setup and add your in-game sensitivity',
         '`3` Every setting starts at its factory default: open the groups you changed on your Zen and set them',
         '`4` Check the preview and post it',
         '',
@@ -318,12 +337,12 @@ function applyRow() {
 
 // ---- wizard screens --------------------------------------------------------------------------
 
-function selectRow(id: string, placeholder: string, options: readonly string[], chosen?: string) {
+function selectRow(id: string, placeholder: string, options: readonly string[], chosen?: string, labels: Record<string, string> = {}) {
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(id)
       .setPlaceholder(placeholder)
-      .addOptions(options.map((option) => ({ label: option, value: option, default: option === chosen }))),
+      .addOptions(options.map((option) => ({ label: labels[option] ?? option, value: option, default: option === chosen }))),
   );
 }
 
@@ -333,11 +352,12 @@ function stepOne(draft: SettingsDraft) {
     embeds: [
       tcpEmbed({
         title: 'Share my settings · Step 1 of 3',
-        description: 'Pick the version your setup is for (**Premium** or **Free**: their menus differ), your playstyle and weapon, then press **Next**.',
+        description:
+          'Pick the version your setup is for (**DayZ Premium**, **DayZ Free** or **Battlefield 6**: their menus differ), your playstyle and weapon, then press **Next**.',
       }),
     ],
     components: [
-      selectRow(VERSION_SELECT_ID, 'Version: Premium or Free', VERSIONS, draft.version),
+      selectRow(VERSION_SELECT_ID, 'Version: DayZ Premium, DayZ Free or Battlefield 6', VERSIONS, draft.version, VERSION_LABEL),
       selectRow(STYLE_SELECT_ID, 'Playstyle', PLAYSTYLES, draft.playstyle),
       selectRow(WEAPON_SELECT_ID, 'Weapon', WEAPONS, draft.weapon),
       new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -401,12 +421,13 @@ function textInput(id: string, label: string, required: boolean, placeholder: st
 }
 
 function setupModal(draft: SettingsDraft) {
+  const game = GAME_OF[draft.version ?? 'Premium'];
   return new ModalBuilder()
     .setCustomId(SETUP_MODAL_ID)
     .setTitle('Step 2 of 3 · Your setup')
     .addComponents(
       textInput('name', 'Setup name', true, 'Long range M4', draft.name),
-      textInput('inGame', 'DayZ in-game aiming sensitivity', true, 'Vertical 3 / Horizontal 5', draft.inGame),
+      textInput('inGame', `${game} in-game aiming sensitivity`, true, game === 'DayZ' ? 'Vertical 3 / Horizontal 5' : 'Your aim and ADS sensitivity', draft.inGame),
       textInput('notes', 'Notes (optional)', false, 'Gun, range, playstyle, anything that helps', draft.notes, TextInputStyle.Paragraph, 500),
     );
 }
@@ -425,6 +446,11 @@ export function settingFormLabel(setting: SettingDef): { label: string; descript
   };
 }
 
+/** A setting typed in a box: a number, or a word with more choices than a pick list holds (Battlefield 6's Gun). */
+function typedIn(setting: SettingDef): boolean {
+  return setting.kind === 'number' || (setting.choices?.length ?? 0) > 25;
+}
+
 /** A group's form: a number box or an ON/OFF (or word) pick per setting, filled with the current values. */
 export function groupModal(version: Version, part: GroupPart, values: Record<string, SettingValue>, typed: Record<string, string> = {}): ModalBuilder {
   const modal = new ModalBuilder()
@@ -434,13 +460,13 @@ export function groupModal(version: Version, part: GroupPart, values: Record<str
     const { label, description } = settingFormLabel(setting);
     const current = values[setting.key] ?? setting.def;
     const row = new LabelBuilder().setLabel(label).setDescription(description);
-    if (setting.kind === 'number') {
+    if (typedIn(setting)) {
       row.setTextInputComponent(
         new TextInputBuilder()
           .setCustomId(setting.key)
           .setStyle(TextInputStyle.Short)
           .setRequired(true)
-          .setMaxLength(5)
+          .setMaxLength(setting.kind === 'number' ? 5 : 16)
           .setPlaceholder(String(setting.def))
           .setValue(typed[setting.key] ?? displayValue(current)),
       );
@@ -626,7 +652,7 @@ export async function handleSettingsInteraction(interaction: Interaction): Promi
       notes: interaction.fields.getTextInputValue('notes'),
     };
     Object.assign(draft, { name: form.name.trim(), inGame: form.inGame.trim(), notes: form.notes.trim() });
-    const result = readSetupForm(form);
+    const result = readSetupForm(form, version);
     if ('error' in result) {
       await interaction.update({
         content: '',
@@ -650,8 +676,7 @@ export async function handleSettingsInteraction(interaction: Interaction): Promi
     if (!part) return false;
     const form: Record<string, string> = {};
     for (const setting of part.items) {
-      form[setting.key] =
-        setting.kind === 'number'
+      form[setting.key] = typedIn(setting)
           ? interaction.fields.getTextInputValue(setting.key)
           : (interaction.fields.getStringSelectValues(setting.key)[0] ?? '');
     }
