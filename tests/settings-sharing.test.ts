@@ -43,9 +43,9 @@ function draft(version: 'Premium' | 'Free', values: Record<string, number | stri
 describe('the settings catalogue', () => {
   it("has Premium's 13 Menu 2.0 groups in the Zen's order, with their items", () => {
     expect(PREMIUM_GROUPS.map((group) => group.title)).toEqual([
-      'MASTER', 'RECOIL', 'AIM', 'F.A.S.T.', 'STICK', 'ASSISTS', 'RAPID FIRE', 'LEAN SPAM', 'DROP SHOT', 'DROP ROLL', 'INSTANT DROP', 'MOONWALK', 'WORKSHOP',
+      'MASTER', 'RECOIL', 'AIM', 'F.A.S.T.', 'STICK', 'ASSISTS', 'FIRE MODS', 'LEAN SPAM', 'DROP SHOT', 'DROP ROLL', 'INSTANT DROP', 'MOONWALK', 'WORKSHOP',
     ]);
-    expect(PREMIUM_GROUPS.map((group) => group.items.length)).toEqual([1, 4, 4, 5, 2, 3, 3, 4, 7, 2, 1, 6, 0]);
+    expect(PREMIUM_GROUPS.map((group) => group.items.length)).toEqual([1, 4, 4, 5, 2, 4, 5, 4, 7, 2, 1, 6, 0]);
     expect(PREMIUM_GROUPS.find((group) => group.id === 'recoil')?.items.map((s) => s.menu)).toEqual([
       'Anti Recoil', 'Vertical Recoil', 'Horizontal Recoil', 'Turn Strength',
     ]);
@@ -146,7 +146,7 @@ describe('the settings card', () => {
     expect(groups.map((field) => field.name)).toEqual(PREMIUM_GROUPS.map((group) => group.title));
     const recoil = groups.find((field) => field.name === 'RECOIL')?.value;
     expect(recoil).toBe(`Anti Recoil \`ON\`\nVertical \`28\` ${CHANGED_MARK}\nHorizontal \`3\`\nTurn Strength \`100\``);
-    expect(groups.find((field) => field.name === 'RAPID FIRE')?.value).toContain(`Rapid Fire \`ON\` ${CHANGED_MARK}`);
+    expect(groups.find((field) => field.name === 'FIRE MODS')?.value).toContain(`Rapid Fire \`ON\` ${CHANGED_MARK}`);
     // Every setting is on it once.
     const lines = groups.flatMap((field) => field.value.split('\n'));
     expect(lines.filter((line) => /`/.test(line))).toHaveLength(settingsOf('Premium').length + 1); // + the Workshop line

@@ -105,15 +105,17 @@ export const PREMIUM_GROUPS: SettingGroup[] = [
   {
     id: 'assists',
     title: 'ASSISTS',
-    items: [toggle('autoRun', 'Auto Run', 'ON'), toggle('autoAim', 'Automatic Aim', 'ON'), toggle('followLean', 'Follow Lean', 'ON')],
+    items: [toggle('autoRun', 'Auto Run', 'ON'), toggle('autoAim', 'Automatic Aim', 'ON'), toggle('followLean', 'Follow Lean', 'ON'), toggle('handsFreeRun', 'Hands-Free Run', 'OFF')],
   },
   {
     id: 'rapid',
-    title: 'RAPID FIRE',
+    title: 'FIRE MODS',
     items: [
       toggle('rapidFire', 'Rapid Fire', 'OFF'),
       number('rapidPress', 'Press ms', 40, 20, 200, { step: 5 }),
       number('rapidRelease', 'Release ms', 40, 20, 200, { step: 5 }),
+      toggle('crouchSpam', 'Crouch Spam', 'OFF'),
+      number('crouchMs', 'Crouch ms', 300, 150, 1000, { step: 10 }),
     ],
   },
   {

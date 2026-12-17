@@ -46,7 +46,7 @@ describe('Weapon Workshop doc', () => {
     expect(content(WHAT)).toContain('check that you loaded the licensed script from the Discord, not the marketplace one');
     expect(content('Versions')).toContain('It has every feature except the Weapon Workshop and Premium');
     expect(content('Versions')).toContain('It has everything in the free version plus the Weapon Workshop');
-    expect(content('Menu Pages')).toContain('13. **WORKSHOP** (seven items: Weapon, Gun, Mag, Record, Scale Y, Scale X, Clear)');
+    expect(content('Menu Pages')).toContain('13. **WORKSHOP** (eight items: Weapon, Gun, Mag, Record, Fine Tune, Scale Y, Scale X, Clear; see Fine Tune (Premium))');
     expect(content('Menu Pages')).toContain('The menu opens on MASTER, so LEFT once from there goes straight to the WORKSHOP');
     expect(doc).toContain("a menu on the Zen's OLED screen: 13 groups in T.C.P Premium (Menu 2.0), 27 pages in the free version");
   });
@@ -60,8 +60,8 @@ describe('Weapon Workshop doc', () => {
   it('walks through a recording with PlayStation and Xbox buttons', () => {
     const steps = content(RECORD);
     expect(steps).toContain('Master and Anti-Recoil on');
-    expect(steps).toContain('L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 13/13. L1/R1 (LB/RB) moves between its seven items.');
-    expect(steps).toContain('**Record** (4/7): press X (A). Two short buzzes mean it is ARMED. Close the menu with Circle (B).');
+    expect(steps).toContain('L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 13/13. L1/R1 (LB/RB) moves between its eight items.');
+    expect(steps).toContain('**Record** (4/8): press X (A). Two short buzzes mean it is ARMED. Close the menu with Circle (B).');
     expect(steps).toContain('aim with L2 (LT) first, then hold R2 (RT)');
     expect(steps).toContain('Three long buzzes mean COMPLETE: the pull is saved.');
   });
@@ -312,18 +312,18 @@ describe('Workshop round 8: the Mag item', () => {
 
   it('walks through the Mag step between Gun and Record, with every item numbered out of seven', () => {
     const steps = content(RECORD);
-    expect(steps).toContain('2. **Weapon** (1/7): UP/DOWN to pick a slot, W1 to W4. The other six items appear once a slot is picked.');
-    expect(steps).toContain('3. **Gun** (2/7): pick the gun you are holding. T.C.P uses it, with Mag, to know how long your magazine fires.');
+    expect(steps).toContain('2. **Weapon** (1/8): UP/DOWN to pick a slot, W1 to W4. The other seven items appear once a slot is picked.');
+    expect(steps).toContain('3. **Gun** (2/8): pick the gun you are holding. T.C.P uses it, with Mag, to know how long your magazine fires.');
     expect(steps).toContain("Changing the Gun sets Mag to that gun's standard magazine.");
-    expect(steps).toContain('4. **Mag** (3/7): set the number of rounds in the magazine you will fire, 5 to 100 (UP/DOWN; hold X (A) to move 10 at a time).');
+    expect(steps).toContain('4. **Mag** (3/8): set the number of rounds in the magazine you will fire, 5 to 100 (UP/DOWN; hold X (A) to move 10 at a time).');
     expect(steps).toContain("It starts at the gun's standard magazine: 30 for most guns, 20 for the LAR, SVAL and VSS, 64 for the BIZON, and 25 for the USG-45, LE-MAS and OTHER.");
     expect(steps).toContain('for example 30 RND 2.0S');
     expect(steps).toContain('for example Mag 60 for a 60-round M4 magazine or Mag 20 for a 20-round KA-M magazine');
-    expect(steps).toContain('5. **Record** (4/7): press X (A).');
+    expect(steps).toContain('5. **Record** (4/8): press X (A).');
     expect(steps).toContain('a progress bar that fills over the whole magazine');
     expect(steps).toContain('7. **Do it three times.**');
-    expect(steps.indexOf('**Gun** (2/7)')).toBeLessThan(steps.indexOf('**Mag** (3/7)'));
-    expect(steps.indexOf('**Mag** (3/7)')).toBeLessThan(steps.indexOf('**Record** (4/7)'));
+    expect(steps.indexOf('**Gun** (2/8)')).toBeLessThan(steps.indexOf('**Mag** (3/8)'));
+    expect(steps.indexOf('**Mag** (3/8)')).toBeLessThan(steps.indexOf('**Record** (4/8)'));
   });
 
   it('has no six-item numbering left anywhere in the Workshop, and Auto Movement keeps its six items', () => {
@@ -331,7 +331,7 @@ describe('Workshop round 8: the Mag item', () => {
       expect(chunk.content).not.toMatch(/\b[1-7]\/6\b|its six items|other five items/);
     }
     expect(doc).not.toMatch(/Workshop\*\* \(six items/);
-    expect(content(REDO)).toContain('go to Clear (7/7)');
+    expect(content(REDO)).toContain('go to Clear (8/8)');
     expect(content('Menu Pages')).toContain('25. Auto Movement (six items: on/off, Stop on ADS, Do 180, Left Time, Right Time, Strafe Amount)');
   });
 
@@ -409,6 +409,6 @@ describe('Workshop round 8: the Mag item', () => {
     const question = 'i use a 60 round mag on my m4, what do i set';
     const details = extractQuestionDetails(question);
     const prompt = buildTCPPrompt({ question, details, retrievedChunks: await retriever.search(buildRetrievalQuery(question, details), 5) });
-    expect(prompt.context).toContain('4. **Mag** (3/7)');
+    expect(prompt.context).toContain('4. **Mag** (3/8)');
   });
 });

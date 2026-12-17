@@ -9,6 +9,27 @@ import type { QueuedAnnouncement } from './announcementQueue.js';
  */
 export const ANNOUNCEMENT_QUEUE: QueuedAnnouncement[] = [
   {
+    // Hands-Free Run, Crouch Spam, the Workshop's Fine Tune (Premium, 2026-12-16). {license} links the license panel's channel.
+    id: '2026-12-hands-free-run',
+    date: '2026-12-16',
+    ready: true,
+    title: '🏃 PREMIUM UPDATE: HANDS-FREE RUN, CROUCH SPAM AND FINE TUNE',
+    description:
+      'Long run ahead? Put the controller down. 🔥\n\n' +
+      '🏃 **NEW: HANDS-FREE RUN.** Double-click **L3** and your character keeps sprinting by itself. You still steer and look around. Stop it with another double-click, by pulling the stick back, or by aiming.\n\n' +
+      '🦵 **NEW: CROUCH SPAM, YOUR SPEED.** Hold **L2 + R2** and the script taps crouch on the beat you set with **Crouch ms** (150 to 1000). Let go and it stands you back up.\n\n' +
+      '🎯 **NEW: FINE TUNE.** A new item in the **Weapon Workshop**: fire five magazines at a wall and your recorded pull gets sharper after each one. Pulls are now kept and fired in tenths, so 26.4 is 26.4.\n\n' +
+      '🎯 **WHAT STAYED THE SAME:** the **Gen 8** recoil engine, **ACG**, **F.A.S.T. 2.0**, **Rapid Fire**, **Drop Roll**, **Instant Drop**, your settings and every recording you made.',
+    fields: [
+      { name: '🛠️ Switch them on', value: '**Hands-Free Run:** the **ASSISTS** group, item 4/4, **X** for ON.\n**Crouch Spam:** the **FIRE MODS** group (it was RAPID FIRE), items 4/5 and 5/5.\n**Fine Tune:** the **WORKSHOP**, item 5/8, on a slot that already has a recording.\nAll three are OFF until you use them.', inline: false },
+      { name: '💡 Good to know', value: 'Crouch Spam waits while **Drop on Fire** is ON (that drop owns your stance) and while you record in the Workshop. A single L3 click still works as normal.', inline: false },
+      { name: '🆓 Free version', value: 'Unchanged.', inline: false },
+      { name: '⬇️ Get it', value: 'Press **Download Premium** on the license panel in {license}. Questions? Ask in <#1560492140923191356>.', inline: false },
+    ],
+    gif: 'tcp-hands-free-run.gif',
+    ping: '@everyone',
+  },
+  {
     // The reset-code channel (2026-12-01): the paid reset as one big red button. {reset} links the channel, which
     // only Elite Supporters see, so only they are pinged (the owner's choice).
     id: '2026-12-reset-code',

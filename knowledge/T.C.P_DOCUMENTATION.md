@@ -118,14 +118,14 @@ The free version's menu has 27 pages, in this order:
 3. **AIM**: ADS Profile, ADS Sens, ADS Horizontal, Fire Sens
 4. **F.A.S.T.**: F.A.S.T. (on/off), Micro Precision, Track Response, Turn Release, Recovery Speed (see F.A.S.T. 2.0 (Premium))
 5. **STICK**: Deadzone, Hair Triggers
-6. **ASSISTS**: Auto Run, Automatic Aim, Follow Lean
-7. **RAPID FIRE** (since 29 October 2026; three items: on/off, Press ms, Release ms; see Rapid Fire (Premium))
+6. **ASSISTS**: Auto Run, Automatic Aim, Follow Lean, Hands-Free Run (since 16 December 2026; see Hands-Free Run (Premium))
+7. **FIRE MODS** (called RAPID FIRE until 16 December 2026; five items: Rapid Fire, Press ms, Release ms, Crouch Spam, Crouch ms; see Rapid Fire (Premium) and Crouch Spam (Premium))
 8. **LEAN SPAM** (four items: on/off, Fire Only, Direction, Lean Time)
 9. **DROP SHOT** (seven items: on/off, Double Tap, Drop on Fire, Stand Up After, Hold Time, Cooldown, Stance)
 10. **DROP ROLL** (two switches: Drop Roll and Stand Up; see Drop Roll (Premium))
 11. **INSTANT DROP** (one switch; see Instant Drop (Premium))
 12. **MOONWALK**: Auto Movement's Premium name (six items: on/off, Stop on ADS, Do 180, Left Time, Right Time, Strafe Amount)
-13. **WORKSHOP** (seven items: Weapon, Gun, Mag, Record, Scale Y, Scale X, Clear)
+13. **WORKSHOP** (eight items: Weapon, Gun, Mag, Record, Fine Tune, Scale Y, Scale X, Clear; see Fine Tune (Premium))
 
 Moving to Menu 2.0 changed no setting's range, default or saved value, only the way you reach it; later updates are described in each feature's own section. Premium has no Motion Intel or Weapon Profiles page.
 
@@ -239,11 +239,11 @@ The Weapon Workshop is part of **T.C.P Premium**, the licensed script from the T
 
 Before you start: Master and Anti-Recoil on, your normal in-game sensitivity and attachments, and a wall with a small mark to aim at.
 
-1. **Open the Workshop**: L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 13/13. L1/R1 (LB/RB) moves between its seven items.
-2. **Weapon** (1/7): UP/DOWN to pick a slot, W1 to W4. The other six items appear once a slot is picked.
-3. **Gun** (2/7): pick the gun you are holding. T.C.P uses it, with Mag, to know how long your magazine fires. The gun list: M4-A1, M16-A2, KA-M, KA-74, KAS-74U, KA-101, LAR, AUR AX, VIKHR, SVAL, VSS, BIZON, SG5-K, USG-45, LE-MAS, and OTHER for a gun that is not listed. The slots start out as W1 M4-A1, W2 KA-M, W3 LAR and W4 VIKHR. Changing the Gun sets Mag to that gun's standard magazine.
-4. **Mag** (3/7): set the number of rounds in the magazine you will fire, 5 to 100 (UP/DOWN; hold X (A) to move 10 at a time). It starts at the gun's standard magazine: 30 for most guns, 20 for the LAR, SVAL and VSS, 64 for the BIZON, and 25 for the USG-45, LE-MAS and OTHER. The page shows the rounds and how long that magazine fires, for example 30 RND 2.0S. Set it to your real magazine, for example Mag 60 for a 60-round M4 magazine or Mag 20 for a 20-round KA-M magazine: T.C.P measures each spray over that time. At the standard magazine nothing changes.
-5. **Record** (4/7): press X (A). Two short buzzes mean it is ARMED. Close the menu with Circle (B).
+1. **Open the Workshop**: L2 + OPTIONS (LT + Menu), then LEFT once. The header reads WORKSHOP 13/13. L1/R1 (LB/RB) moves between its eight items.
+2. **Weapon** (1/8): UP/DOWN to pick a slot, W1 to W4. The other seven items appear once a slot is picked.
+3. **Gun** (2/8): pick the gun you are holding. T.C.P uses it, with Mag, to know how long your magazine fires. The gun list: M4-A1, M16-A2, KA-M, KA-74, KAS-74U, KA-101, LAR, AUR AX, VIKHR, SVAL, VSS, BIZON, SG5-K, USG-45, LE-MAS, and OTHER for a gun that is not listed. The slots start out as W1 M4-A1, W2 KA-M, W3 LAR and W4 VIKHR. Changing the Gun sets Mag to that gun's standard magazine.
+4. **Mag** (3/8): set the number of rounds in the magazine you will fire, 5 to 100 (UP/DOWN; hold X (A) to move 10 at a time). It starts at the gun's standard magazine: 30 for most guns, 20 for the LAR, SVAL and VSS, 64 for the BIZON, and 25 for the USG-45, LE-MAS and OTHER. The page shows the rounds and how long that magazine fires, for example 30 RND 2.0S. Set it to your real magazine, for example Mag 60 for a 60-round M4 magazine or Mag 20 for a 20-round KA-M magazine: T.C.P measures each spray over that time. At the standard magazine nothing changes.
+5. **Record** (4/8): press X (A). Two short buzzes mean it is ARMED. Close the menu with Circle (B).
 6. **Fire a full magazine**: aim with L2 (LT) first, then hold R2 (RT). Keep the crosshair on the mark with the right stick and let go when the gun stops firing. The screen shows REC and a progress bar that fills over the whole magazine.
 7. **Do it three times.** Three short buzzes mean the spray counted (SPRAY 1/3, 2/3). After the first counted spray the gun already fires the up/down pull it measured, so sprays 2 and 3 should feel nearly right; reload and fire again within about 20 seconds. Three long buzzes mean COMPLETE: the pull is saved. The screen shows the pull (for example V28 H4) and how consistent your three sprays were: TIGHT, GOOD or LOOSE.
 
@@ -271,7 +271,7 @@ Scale Y and Scale X (50 to 150%, default 100) adjust a recorded pull without rec
 
 - **Redo**: on a slot that already has a pull, the Record item shows REDO with the consistency (for example GOOD +-1.8). Arm it and record three sprays again; the new pull replaces the old one when the session completes. Redo after you change your in-game sensitivity or your attachments.
 - **REDO ONCE**: if you see this on the Record item or the COMPLETE screen, record that slot one more time (a REDO). It means the session started far from what the gun needed (often a gun that kicks much harder or softer than your Vertical Recoil, or the short SVAL and VSS magazines), so one more recording should make the pull more accurate.
-- **Clear**: go to Clear (7/7) and hold X (A) for one second until the bar fills. Four short buzzes mean it is cleared, Scale Y and Scale X go back to 100, and Mag goes back to the gun's standard magazine. On an empty slot X gives one long buzz and the hint says NOTHING TO CLEAR.
+- **Clear**: go to Clear (8/8) and hold X (A) for one second until the bar fills. Four short buzzes mean it is cleared, Scale Y and Scale X go back to 100, and Mag goes back to the gun's standard magazine. On an empty slot X gives one long buzz and the hint says NOTHING TO CLEAR.
 - **Four slots, any guns.** The same gun in two slots is fine, for example with different attachments, optics or magazines (set each slot's Mag).
 - Recordings are saved through power-off. A factory reset (L1 + R1 + X in the menu) keeps your recordings, guns, Mag and scales; it only sets Weapon back to OFF.
 - **The update that added Mag empties the Workshop once.** The way slots are saved changed, so the first start of the new Premium script shows every slot empty and Weapon OFF. Record your guns again; your other settings are kept.
@@ -470,8 +470,35 @@ Rapid Fire (T.C.P Premium, since 29 October 2026, off by default) fires a semi-a
 
 - **Only while aiming.** R2 without L2 is never pulsed, so eating, melee and driving work exactly as before.
 - **Nothing else sees the pulses.** Every other feature that reads the trigger (the recoil pull, the Weapon Workshop recorder, Lean Spam) reads your real trigger, so it behaves exactly as before; only what the game receives is pulsed.
-- **Where**: the **RAPID FIRE** group (RIGHT six times from MASTER). L1/R1 move between its three items: **Rapid Fire** (X for on/off), **Press ms** and **Release ms** (UP/DOWN step 5, 50 with X held). The settings are saved when you close the menu; a factory reset puts them back to off, 40 / 40.
+- **Where**: the **FIRE MODS** group (RIGHT six times from MASTER; called RAPID FIRE until 16 December 2026). L1/R1 move between its items; the first three are Rapid Fire's: **Rapid Fire** (X for on/off), **Press ms** and **Release ms** (UP/DOWN step 5, 50 with X held). The settings are saved when you close the menu; a factory reset puts them back to off, 40 / 40.
 - **Tuning**: if the game misses shots, raise Press ms (60 or more); for a faster rate lower both. A full-auto gun sprays as before or a little slower, since the game sees the trigger let go between presses.
+
+### Hands-Free Run (Premium)
+
+Hands-Free Run (T.C.P Premium, since 16 December 2026, off by default) keeps your character sprinting forward by itself, so you can put the controller down on a long run.
+
+- **Start**: double-click **L3** (LS). A single click reaches the game as normal; only the second click inside about a third of a second is taken.
+- **While it runs**: the left stick still steers left and right, and the right stick still looks around.
+- **Stop**: double-click L3 again, pull the left stick back, or aim (L2 / LT). Starting Moonwalk, switching Master off and opening the menu stop it too.
+- **Where**: the **ASSISTS** group, item 4/4. X (A) for on/off. Saved when you close the menu.
+
+### Crouch Spam (Premium)
+
+Crouch Spam (T.C.P Premium, since 16 December 2026, off by default) taps crouch for you in a rhythm while you aim and fire.
+
+- **How**: while L2 and R2 (LT and RT) are both held, Circle (B) is tapped every **Crouch ms** (150 to 1000, steps of 10, 100 with X held; default 300). The first tap comes at once. When you let go while crouched, one more tap stands you back up.
+- **It waits** while Drop on Fire is ON (that drop owns your stance), while the Workshop recorder is armed, while you hold Circle yourself and during a Drop Roll or Instant Drop.
+- **Where**: the **FIRE MODS** group (it was called RAPID FIRE), items 4/5 **Crouch Spam** (X for on/off) and 5/5 **Crouch ms**.
+- **Tuning**: lower Crouch ms for a faster bob. If the game misses taps or the character ends up crouched, raise it.
+
+### Fine Tune (Premium)
+
+Fine Tune (T.C.P Premium, since 16 December 2026) sharpens a Workshop recording you already have.
+
+- **Where**: the **WORKSHOP**, item 5/8, after Record. It needs a slot that has a recording (otherwise it says RECORD FIRST).
+- **How**: X (A) arms it, close the menu, then fire **five full magazines** at a mark, the same way you record. After each one the card shows the pull that fires next; after the fifth it says **TUNED** with the new pull and how much it changed.
+- **Stopping early**: X with three or more magazines done keeps the result (X SAVE). Stopping sooner, or changing the slot, gun, Mag or Scale, leaves the slot exactly as it was.
+- Recorded pulls are now kept and fired in tenths, so a pull of 26.4 fires 26.4 on average.
 
 ### Drop Shot and Crouch Shot
 
