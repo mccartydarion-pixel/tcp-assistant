@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type Client, type Interaction } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type ButtonInteraction, type Client, type Interaction } from 'discord.js';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { fetchSendableChannel } from '../bot/panels.js';
@@ -7,7 +7,7 @@ import { notice, tcpEmbed, type Tone } from '../bot/embeds.js';
 import { createPaymentStore, type PaymentStore } from './paymentStore.js';
 import { describeSubscription, formatPrice, isLive, isProrationLine, paymentReceipt, periodDays, planChangeReceipt, type SubscriptionRecord } from './paymentRules.js';
 import { premiumDownloadButtons } from '../premium/premium.js';
-import { DEFAULT_GAME_ID, gameById, gameOfId, idForGame, isGameId, licenseChannelId, type GameId } from '../games/registry.js';
+import { DEFAULT_GAME_ID, MYTHRIL_GAME_ID, gameById, gameOfId, idForGame, isGameId, licenseChannelId, type GameId } from '../games/registry.js';
 
 // T.C.P Premium through Stripe: a monthly subscription, and optionally a yearly one (STRIPE_YEARLY_PRICE_ID).
 // Members press Subscribe (or Yearly) and pay on a Stripe Checkout page made for their Discord account; every
@@ -27,6 +27,15 @@ const MANAGE_ID = `${PREFIX}manage`;
 export const RESET_ID = `${PREFIX}reset`;
 /** The Checkout metadata that marks a paid license reset. */
 export const RESET_KIND = 'license-reset';
+/**
+ * T.C.P MYTHRIL's Upgrade (the Upgrade panel): a $10/month plan that includes Premium. A member with no live
+ * subscription gets a Checkout page for it; a Premium member's own subscription is switched to it (after they
+ * confirm), so nobody ever pays for two plans; a MYTHRIL member gets their Stripe page.
+ */
+export const UPGRADE_ID = `${PREFIX}mythril`;
+const UPGRADE_CONFIRM_ID = `${PREFIX}mythril-confirm`;
+/** The metadata that marks a MYTHRIL Checkout and subscription. */
+export const MYTHRIL_PLAN = 'mythril';
 
 export type GrantDays = (discordUserId: string, days: number) => Promise<number | null>;
 /** Extends a licence to at least the given time; the new end and the whole days added, or null when the records are closed. */
@@ -36,6 +45,8 @@ export type GrantUntil = (discordUserId: string, until: number) => Promise<{ exp
 export interface PaymentHooks {
   onPaid?: (discordUserId: string, first: boolean) => Promise<void>;
   onEnded?: (discordUserId: string) => Promise<void>;
+  /** The member's live subscription is (true) or is no longer (false) on the MYTHRIL plan (premium.ts). */
+  onMythril?: (discordUserId: string, on: boolean) => Promise<void>;
   /** A paid license reset went through: reset the member's daily code limit for that game (licensePanel.ts). */
   onResetPaid?: (discordUserId: string, game: GameId) => Promise<void>;
   /** Why a member may not buy a reset for this game now (no use to them, the weekly cap, code sharing), or null; asked before any checkout opens. */
@@ -53,6 +64,8 @@ let priceCurrency = 'usd';
 let yearlyLabel = '';
 /** "save $14.00" when a year costs less than twelve months, else empty. */
 let yearlySaving = '';
+/** "$10.00/month": MYTHRIL's price, from Stripe; empty while it is not on sale. */
+let mythrilLabel = '';
 
 /** Whether members can subscribe: Stripe keys and the price are set, and the records are open. */
 export function paymentsEnabled(): boolean {
@@ -83,15 +96,16 @@ export function usePaymentsForTests(deps: { stripe: Stripe; store: PaymentStore;
   store = deps.store;
   grantDays = deps.grantDays;
   grantUntil = deps.grantUntil ?? null;
-  hooks = { onPaid: deps.onPaid, onEnded: deps.onEnded, onResetPaid: deps.onResetPaid, canPayReset: deps.canPayReset };
+  hooks = { onPaid: deps.onPaid, onEnded: deps.onEnded, onMythril: deps.onMythril, onResetPaid: deps.onResetPaid, canPayReset: deps.canPayReset };
   client = null;
+  mythrilLabel = env.STRIPE_MYTHRIL_PRICE_ID ? '$10.00/month' : '';
 }
 
 export async function initPayments(discord: Client, deps: { grantDays: GrantDays; grantUntil?: GrantUntil } & PaymentHooks): Promise<void> {
   client = discord;
   grantDays = deps.grantDays;
   grantUntil = deps.grantUntil ?? null;
-  hooks = { onPaid: deps.onPaid, onEnded: deps.onEnded, onResetPaid: deps.onResetPaid, canPayReset: deps.canPayReset };
+  hooks = { onPaid: deps.onPaid, onEnded: deps.onEnded, onMythril: deps.onMythril, onResetPaid: deps.onResetPaid, canPayReset: deps.canPayReset };
   if (!paymentsConfigured()) {
     logger.info('[TCP Payments] STRIPE_SECRET_KEY or STRIPE_PRICE_ID not set; payments are off.');
     return;
@@ -115,6 +129,15 @@ export async function initPayments(discord: Client, deps: { grantDays: GrantDays
         } else logger.warn('[TCP Payments] STRIPE_YEARLY_PRICE_ID is a one-off price, so the Yearly button is off.');
       } catch (error) {
         logger.warn({ err: error }, '[TCP Payments] Could not load STRIPE_YEARLY_PRICE_ID, so the Yearly button is off.');
+      }
+    }
+    if (env.STRIPE_MYTHRIL_PRICE_ID) {
+      try {
+        const mythril = await stripe.prices.retrieve(env.STRIPE_MYTHRIL_PRICE_ID);
+        if (mythril.recurring) mythrilLabel = formatPrice(mythril.unit_amount, mythril.currency, mythril.recurring.interval, mythril.recurring.interval_count);
+        else logger.warn('[TCP Payments] STRIPE_MYTHRIL_PRICE_ID is a one-off price, so MYTHRIL is not on sale.');
+      } catch (error) {
+        logger.warn({ err: error }, '[TCP Payments] Could not load STRIPE_MYTHRIL_PRICE_ID, so MYTHRIL is not on sale.');
       }
     }
     // Secret keys are sk_live_/sk_test_, restricted keys rk_live_/rk_test_.
@@ -154,6 +177,22 @@ export function planButtons(): ButtonBuilder[] {
       ? [new ButtonBuilder().setCustomId(SUBSCRIBE_YEARLY_ID).setLabel(`Yearly · ${yearlyLabel}${yearlySaving ? ` · ${yearlySaving}` : ''}`).setStyle(ButtonStyle.Primary)]
       : []),
   ];
+}
+
+/** Whether T.C.P MYTHRIL is on sale: payments on and its price loaded from Stripe. */
+export function mythrilEnabled(): boolean {
+  return paymentsEnabled() && Boolean(env.STRIPE_MYTHRIL_PRICE_ID) && Boolean(mythrilLabel);
+}
+
+/** "$10.00/month", or empty while MYTHRIL is not on sale. */
+export function mythrilPriceText(): string {
+  return mythrilEnabled() ? mythrilLabel : '';
+}
+
+/** The Upgrade panel's one big button (MYTHRIL's plan); null while MYTHRIL is not on sale. */
+export function upgradeButton(): ButtonBuilder | null {
+  if (!mythrilEnabled()) return null;
+  return new ButtonBuilder().setCustomId(UPGRADE_ID).setLabel('Upgrade').setEmoji('💎').setStyle(ButtonStyle.Primary);
 }
 
 /** Manage subscription, or null when payments are off. */
@@ -362,6 +401,11 @@ export async function handlePaymentInteraction(interaction: Interaction): Promis
     return true;
   }
 
+  if (interaction.customId === UPGRADE_ID || interaction.customId === UPGRADE_CONFIRM_ID) {
+    await handleUpgrade(interaction, interaction.customId === UPGRADE_CONFIRM_ID, record);
+    return true;
+  }
+
   const subscribing = interaction.customId === SUBSCRIBE_ID || interaction.customId === SUBSCRIBE_YEARLY_ID;
   // Someone already subscribed gets the portal, never a second subscription; they switch plan there.
   if (interaction.customId === MANAGE_ID || (subscribing && isLive(record))) {
@@ -479,6 +523,107 @@ async function saveSubscription(subscription: Stripe.Subscription, discordUserId
   return { before, after };
 }
 
+/** MYTHRIL's Upgrade: a Checkout for a new member, a confirmed switch for a Premium member, the portal for a MYTHRIL one. */
+async function handleUpgrade(interaction: ButtonInteraction, confirmed: boolean, record: SubscriptionRecord | null): Promise<void> {
+  if (!stripe || !store) return;
+  const userId = interaction.user.id;
+  const name = gameById(MYTHRIL_GAME_ID).premiumName;
+  if (!mythrilEnabled()) {
+    await interaction.editReply(notice(`${name} is not on sale yet. Watch this channel: the Upgrade button opens the day it is.`, { tone: 'muted' }));
+    return;
+  }
+  const back = returnUrl(interaction.guildId ? interaction.channelId : undefined);
+  const live = isLive(record) && record?.subscriptionId ? await stripe.subscriptions.retrieve(record.subscriptionId).catch(() => null) : null;
+  const item = live && isLive({ status: live.status }) ? live.items.data[0] : undefined;
+
+  if (live && item) {
+    // Already on MYTHRIL: their own Stripe page, never a second subscription.
+    if (live.items.data.some((entry) => entry.price.id === env.STRIPE_MYTHRIL_PRICE_ID)) {
+      const portal = await stripe.billingPortal.sessions.create({ customer: record!.customerId, return_url: back });
+      await interaction.editReply({
+        embeds: [tcpEmbed({ title: `You are on ${name}`, description: `${describeSubscription(record)}\n\nCancel, change your card or see your invoices on Stripe. This link is just for you and works for a short time.` })],
+        components: [linkRow('Manage on Stripe', portal.url)],
+      });
+      return;
+    }
+    // MYTHRIL is monthly: a yearly (or unusual) plan is moved by hand, so nobody loses what they paid for.
+    if (live.items.data.length !== 1 || item.price.recurring?.interval !== 'month' || (item.price.recurring?.interval_count ?? 1) !== 1) {
+      await interaction.editReply(
+        notice(`${name} is a monthly plan and you are on a yearly one. Open a support ticket and the owner will move you over without losing what you paid for.`, { title: 'Upgrade by ticket', tone: 'muted' }),
+      );
+      await ownerLog('MYTHRIL upgrade asked', `<@${userId}> pressed Upgrade but is on a non-monthly plan (${item.price.id}). Move them by hand.`, 'warning');
+      return;
+    }
+    if (!confirmed) {
+      await interaction.editReply({
+        embeds: [
+          tcpEmbed({
+            title: `💎 Upgrade to ${name}`,
+            description: [
+              `Your Premium subscription switches to **${name}, ${mythrilLabel}**. Premium stays included.`,
+              '',
+              'Stripe charges the difference for the rest of this billing month now, on the card you already use. After that it is one payment a month at the new price.',
+              '',
+              'Press **Confirm upgrade** to switch.',
+            ].join('\n'),
+          }),
+        ],
+        components: [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(UPGRADE_CONFIRM_ID).setLabel('Confirm upgrade').setEmoji('💎').setStyle(ButtonStyle.Success))],
+      });
+      return;
+    }
+    try {
+      await stripe.subscriptions.update(live.id, {
+        items: [{ id: item.id, price: env.STRIPE_MYTHRIL_PRICE_ID! }],
+        proration_behavior: 'always_invoice',
+        payment_behavior: 'error_if_incomplete',
+        metadata: { ...live.metadata, discord_user_id: userId, plan: MYTHRIL_PLAN },
+      });
+    } catch (error) {
+      logger.warn({ err: error }, `[TCP Payments] MYTHRIL upgrade failed for ${userId}`);
+      await interaction.editReply({
+        ...notice('Stripe could not take the payment, so nothing changed. Update your card with **Manage subscription**, then press **Upgrade** again.', { title: 'Upgrade not done', tone: 'warning' }),
+        components: [new ActionRowBuilder<ButtonBuilder>().addComponents(manageButton()!)],
+      });
+      return;
+    }
+    logger.info(`[TCP Payments] ${userId} upgraded to MYTHRIL`);
+    await interaction.editReply(notice(`You are on **${name}** now. Your ${name} role and script arrive in a moment; the bot sends you a DM.`, { title: 'Upgraded', tone: 'success' }));
+    await ownerLog('MYTHRIL upgrade', `<@${userId}> switched their Premium subscription to ${name} (${mythrilLabel}).`, 'success');
+    return;
+  }
+
+  // No live subscription: a Checkout page made for this member.
+  const session = await stripe.checkout.sessions.create({
+    mode: 'subscription',
+    line_items: [{ price: env.STRIPE_MYTHRIL_PRICE_ID!, quantity: 1 }],
+    client_reference_id: userId,
+    metadata: { discord_user_id: userId, plan: MYTHRIL_PLAN },
+    subscription_data: { metadata: { discord_user_id: userId, discord_username: interaction.user.username, plan: MYTHRIL_PLAN } },
+    allow_promotion_codes: true,
+    success_url: back,
+    cancel_url: back,
+    ...(record?.customerId ? { customer: record.customerId } : {}),
+  });
+  if (!session.url) throw new Error('Stripe returned a checkout session without a URL');
+  logger.info(`[TCP Payments] MYTHRIL checkout started for ${userId}`);
+  await interaction.editReply({
+    embeds: [
+      tcpEmbed({
+        title: `💎 ${name}`,
+        description: [
+          `**${mythrilLabel}**, renews automatically. Cancel any time. Premium is included.`,
+          '',
+          `Once it goes through you get your license days, the Elite and ${name} roles and both scripts by DM.`,
+          '',
+          'This payment link is made for your Discord account, so do not share it. It expires in 24 hours.',
+        ].join('\n'),
+      }),
+    ],
+    components: [linkRow('Pay with Stripe', session.url)],
+  });
+}
+
 /** A paid license reset: once the money is in, the member's daily code limit resets (once per event). */
 async function onResetPaid(session: Stripe.Checkout.Session): Promise<void> {
   const discordUserId = session.client_reference_id ?? session.metadata?.discord_user_id ?? null;
@@ -524,7 +669,8 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session): Promise<vo
     currentPeriodEnd: existing?.currentPeriodEnd ?? null,
     updatedAt: Date.now(),
   });
-  await ownerLog('New subscriber', `<@${discordUserId}> subscribed${priceLabel ? ` (${priceLabel})` : ''}.`, 'success');
+  const plan = session.metadata?.plan === MYTHRIL_PLAN ? `${gameById(MYTHRIL_GAME_ID).premiumName}, ${mythrilLabel}` : priceLabel;
+  await ownerLog('New subscriber', `<@${discordUserId}> subscribed${plan ? ` (${plan})` : ''}.`, 'success');
 }
 
 async function onInvoicePaid(invoice: Stripe.Invoice): Promise<void> {
@@ -631,6 +777,9 @@ async function onSubscriptionChanged(subscription: Stripe.Subscription, deleted:
   const discordUserId = await memberFor(subscription.metadata, idOf(subscription.customer));
   if (!discordUserId) return;
   const { before, after } = await saveSubscription(subscription, discordUserId);
+  // MYTHRIL follows the subscription: on while it is live on the MYTHRIL price, off otherwise.
+  const mythril = !deleted && isLive(after) && Boolean(env.STRIPE_MYTHRIL_PRICE_ID) && subscription.items.data.some((item) => item.price.id === env.STRIPE_MYTHRIL_PRICE_ID);
+  await hooks.onMythril?.(discordUserId, mythril).catch((error: unknown) => logger.error({ err: error }, '[TCP Payments ERROR] MYTHRIL role step failed'));
   const until = after.currentPeriodEnd ? `<t:${after.currentPeriodEnd}:D>` : 'the end of the paid period';
   if (deleted || after.status === 'canceled') {
     if (before?.status === 'canceled') return;

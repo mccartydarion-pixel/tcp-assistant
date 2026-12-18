@@ -42,6 +42,12 @@ export const DESK_CONTENT: Record<GameId, DeskContent> = {
     premium: [],
     scriptName: 'T.C.P GTA V',
   },
+  // MYTHRIL has no desk (its tools are on the Upgrade panel); this is here for completeness only.
+  mythril: {
+    summary: 'T.C.P MYTHRIL: M.A.R.S., the Mythril Anti-Recoil System, with Premium included.',
+    premium: ['M.A.R.S. recoil engine', 'Premium included'],
+    scriptName: 'T.C.P MYTHRIL',
+  },
 };
 
 const bullets = (items: readonly string[]) => items.map((item) => `▸ ${item}`).join('\n');

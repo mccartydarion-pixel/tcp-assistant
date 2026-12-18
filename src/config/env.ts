@@ -23,6 +23,11 @@ const envSchema = z.object({
   // Each game's script has its own key, so a code for one game never unlocks another (DayZ uses LICENSE_SECRET).
   LICENSE_SECRET_BF6: z.string().optional(),
   LICENSE_SECRET_GTA5: z.string().optional(),
+  // T.C.P MYTHRIL (M.A.R.S.), sold on its own ($10/month, Premium included): its license key (the MYTHRIL
+  // project's tools/license_key.txt), its monthly Stripe price, and the role its members get.
+  LICENSE_SECRET_MYTHRIL: z.string().optional(),
+  STRIPE_MYTHRIL_PRICE_ID: z.string().optional(),
+  MYTHRIL_ROLE_ID: z.string().optional(),
   // Each game's license tools (Generate code, My license, Download Premium, the reset) live in its script channel.
   // "false" keeps the one license channel (LICENSE_CHANNEL_ID) instead.
   LICENSE_DESKS: z.string().default('true'),
@@ -61,6 +66,9 @@ const envSchema = z.object({
   // The big reset button's channel (a paid reset of the daily code limit). When unset, the bot uses a text channel
   // named "reset code", and creates "🔄・reset-code" (Elite role only) beside the license panel if there is none.
   RESET_CHANNEL_ID: z.string().optional(),
+  // The Upgrade channel: an animated banner and one Upgrade button (the monthly Subscribe Checkout). When unset,
+  // the bot uses a text channel with "upgrade" in its name; it never creates one.
+  UPGRADE_CHANNEL_ID: z.string().optional(),
   // 'false' turns the feature off; anything else (or unset) leaves it on.
   LICENSE_REMINDERS: z.string().default('true'),
   WELCOME_GREET: z.string().default('true'),

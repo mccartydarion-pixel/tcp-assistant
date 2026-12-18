@@ -11,11 +11,12 @@ const { GAMES, DEFAULT_GAME_ID, defaultGame, gameById, isGameId } = await import
 const { computeLicenseCode, parseLicenseKey } = await import('../src/license/licenseCode.js');
 
 describe('the games', () => {
-  it('lists DayZ, Battlefield 6 and GTA V, DayZ first and the default', () => {
-    expect(GAMES.map((game) => [game.id, game.name])).toEqual([
-      ['dayz', 'DayZ'],
-      ['bf6', 'Battlefield 6'],
-      ['gta5', 'GTA V'],
+  it('lists DayZ, Battlefield 6, GTA V and MYTHRIL (sold on its own), DayZ first and the default', () => {
+    expect(GAMES.map((game) => [game.id, game.name, game.addOn])).toEqual([
+      ['dayz', 'DayZ', false],
+      ['bf6', 'Battlefield 6', false],
+      ['gta5', 'GTA V', false],
+      ['mythril', 'MYTHRIL', true],
     ]);
     expect(DEFAULT_GAME_ID).toBe('dayz');
     expect(defaultGame().name).toBe('DayZ');
@@ -36,6 +37,6 @@ describe('the games', () => {
   });
 
   it('keeps DayZ Premium file where it always was, and each other game in its own place', () => {
-    expect(GAMES.map((game) => game.premiumFileKey)).toEqual(['release', 'release:bf6', 'release:gta5']);
+    expect(GAMES.map((game) => game.premiumFileKey)).toEqual(['release', 'release:bf6', 'release:gta5', 'release:mythril']);
   });
 });

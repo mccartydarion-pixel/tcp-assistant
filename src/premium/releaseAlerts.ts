@@ -5,7 +5,7 @@ import { logger } from '../utils/logger.js';
 import { fetchSendableChannel } from '../bot/panels.js';
 import { tcpEmbed, type Tone } from '../bot/embeds.js';
 import { roleMembers } from '../bot/jobs.js';
-import { eliteRole, personalCopy, premiumDownloadButton, premiumFileMessage, whatsNewEmbed, type ReleaseInfo } from './premium.js';
+import { eliteRole, mythrilRole, personalCopy, premiumDownloadButton, premiumFileMessage, whatsNewEmbed, type ReleaseInfo } from './premium.js';
 import { isEliteHubName } from './eliteHub.js';
 
 // Release alerts: when the owner uploads a new Premium script with /tcp release, the Elite Hub gets an update
@@ -56,7 +56,8 @@ export function releaseCard(release: Pick<ReleaseInfo, 'notes' | 'fileName' | 'u
 export async function announceRelease(client: Client, release: ReleaseInfo): Promise<void> {
   const gameId = release.game ?? DEFAULT_GAME_ID;
   const game = gameById(gameId);
-  const hub = hubChannel(client);
+  // MYTHRIL is not Premium: its build goes to MYTHRIL members only, never to the Elite Hub.
+  const hub = game.addOn ? null : hubChannel(client);
   let posted = false;
   if (hub) {
     posted = await hub
@@ -73,9 +74,9 @@ export async function announceRelease(client: Client, release: ReleaseInfo): Pro
   }
 
   const guild = client.guilds.cache.get(env.DISCORD_GUILD_ID) ?? (await client.guilds.fetch(env.DISCORD_GUILD_ID));
-  const role = eliteRole(guild);
+  const role = game.addOn ? mythrilRole(guild) : eliteRole(guild);
   if (!role) {
-    await log(client, 'Premium update not sent', 'The Elite Supporter role was not found, so nobody was messaged.', 'warning');
+    await log(client, 'Premium update not sent', `The ${game.addOn ? game.name : 'Elite Supporter'} role was not found, so nobody was messaged.`, 'warning');
     return;
   }
   const { members, complete } = await roleMembers(guild, role);
@@ -99,8 +100,8 @@ export async function announceRelease(client: Client, release: ReleaseInfo): Pro
     await wait(DM_GAP_MS);
   }
   const lines = [
-    `**${release.fileName}** sent to **${sent}** of ${recipients.length} Elite Supporter${recipients.length === 1 ? '' : 's'}.`,
-    posted ? 'The update card is in the Elite Hub.' : 'No Elite Hub channel was found for the update card.',
+    `**${release.fileName}** sent to **${sent}** of ${recipients.length} ${game.addOn ? `${game.name} member` : 'Elite Supporter'}${recipients.length === 1 ? '' : 's'}.`,
+    game.addOn ? `${game.name} builds go to ${game.name} members only, not the Elite Hub.` : posted ? 'The update card is in the Elite Hub.' : 'No Elite Hub channel was found for the update card.',
     closed.length > 0 ? `DMs closed (they can press **Download Premium**): ${closed.slice(0, 30).map((id) => `<@${id}>`).join(' ')}${closed.length > 30 ? ` and ${closed.length - 30} more` : ''}` : '',
     complete ? '' : 'The bot could not list every member (Server Members Intent off), so some Elite Supporters may have been missed.',
   ].filter(Boolean);

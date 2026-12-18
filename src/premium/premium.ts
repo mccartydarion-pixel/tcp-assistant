@@ -12,7 +12,7 @@ import {
   type TextChannel,
 } from 'discord.js';
 import { env } from '../config/env.js';
-import { DEFAULT_GAME_ID, GAMES, gameById, gameOfId, idForGame, licenseChannelId, type Game, type GameId } from '../games/registry.js';
+import { DEFAULT_GAME_ID, GAMES, MYTHRIL_GAME_ID, gameById, gameOfId, idForGame, licenseChannelId, type Game, type GameId } from '../games/registry.js';
 import { logger } from '../utils/logger.js';
 import { fetchSendableChannel } from '../bot/panels.js';
 import { notice, tcpEmbed, type Tone } from '../bot/embeds.js';
@@ -52,9 +52,9 @@ function fileOf(game: GameId = DEFAULT_GAME_ID): PremiumFile | null {
   return files.get(game) ?? null;
 }
 
-/** The games whose Premium file is uploaded, in the registry's order. */
+/** The games whose Premium file is uploaded, in the registry's order. MYTHRIL is not Premium: it is never sent to Premium members. */
 export function premiumGames(): Game[] {
-  return GAMES.filter((game) => files.has(game.id));
+  return GAMES.filter((game) => !game.addOn && files.has(game.id));
 }
 
 /** One upload of the Premium script, kept in the state store so Download Premium can say what changed. */
@@ -189,6 +189,78 @@ export async function isEliteMember(client: Client, discordUserId: string): Prom
   }
 }
 
+// ---- T.C.P MYTHRIL ($10/month, Premium included) ----------------------------------------------------
+
+/** MYTHRIL_ROLE_ID, else a role with "mythril" in its name. Never one with moderator powers. */
+export function mythrilRole(guild: Guild): Role | null {
+  const role = env.MYTHRIL_ROLE_ID ? guild.roles.cache.get(env.MYTHRIL_ROLE_ID) : guild.roles.cache.find((r) => plainName(r.name).includes('mythril'));
+  if (!role) return null;
+  if (!isSafeSelfRole(role)) {
+    logger.warn(`[TCP MYTHRIL] The ${role.name} role has moderator permissions, so the bot will not hand it out.`);
+    return null;
+  }
+  return role;
+}
+
+/** True when this member holds the MYTHRIL role (the owner counts as one). */
+export async function isMythrilMember(client: Client, discordUserId: string): Promise<boolean> {
+  if (env.OWNER_USER_ID && discordUserId === env.OWNER_USER_ID) return true;
+  try {
+    const guild = client.guilds.cache.get(env.DISCORD_GUILD_ID) ?? (await client.guilds.fetch(env.DISCORD_GUILD_ID));
+    const role = mythrilRole(guild);
+    if (!role) return false;
+    const member = await guild.members.fetch(discordUserId).catch(() => null);
+    return member?.roles.cache.has(role.id) ?? false;
+  } catch (error) {
+    logger.warn({ err: error }, `[TCP MYTHRIL] Could not check the MYTHRIL role of ${discordUserId}`);
+    return false;
+  }
+}
+
+/**
+ * The member's subscription is (on) or is no longer (off) on the MYTHRIL plan. On: they get the MYTHRIL role and,
+ * the first time it is given, the MYTHRIL script by DM (Premium's role, days and files come with the payment as for
+ * any Premium member). Off: the MYTHRIL role is taken away. Never throws.
+ */
+export async function onMythrilPlan(client: Client, discordUserId: string, on: boolean): Promise<void> {
+  try {
+    const guild = client.guilds.cache.get(env.DISCORD_GUILD_ID) ?? (await client.guilds.fetch(env.DISCORD_GUILD_ID));
+    const role = mythrilRole(guild);
+    const member = await guild.members.fetch(discordUserId).catch(() => null);
+    if (!role || !member) {
+      if (on) await ownerLog(client, 'MYTHRIL role not given', `<@${discordUserId}> is on the MYTHRIL plan, but ${role ? 'is not in the server' : 'the MYTHRIL role was not found (MYTHRIL_ROLE_ID)'}. Give it by hand.`, 'warning');
+      return;
+    }
+    const had = member.roles.cache.has(role.id);
+    if (!on) {
+      if (had) {
+        await member.roles.remove(role, 'T.C.P MYTHRIL plan ended');
+        await ownerLog(client, 'MYTHRIL ended', `<@${discordUserId}> is no longer on the MYTHRIL plan; the ${role.name} role was taken away.`, 'muted');
+      }
+      return;
+    }
+    if (had) return;
+    await member.roles.add(role, 'T.C.P MYTHRIL plan');
+    let sent = false;
+    if (fileOf(MYTHRIL_GAME_ID)) {
+      try {
+        await member.send(premiumFileMessage(await personalCopy(discordUserId, MYTHRIL_GAME_ID), licenseChannelId(MYTHRIL_GAME_ID), MYTHRIL_GAME_ID));
+        sent = true;
+      } catch (error) {
+        logger.info({ err: error }, `[TCP MYTHRIL] Could not DM the MYTHRIL script to ${discordUserId}`);
+      }
+    }
+    await ownerLog(
+      client,
+      'New MYTHRIL member',
+      `<@${discordUserId}> is on the MYTHRIL plan and has the ${role.name} role. ${sent ? 'The MYTHRIL script was sent by DM.' : fileOf(MYTHRIL_GAME_ID) ? 'Their DMs are closed: they can press **Download MYTHRIL**.' : 'No MYTHRIL script is uploaded yet (`/tcp release` game MYTHRIL).'}`,
+      'success',
+    );
+  } catch (error) {
+    logger.warn({ err: error }, `[TCP MYTHRIL] Could not ${on ? 'give' : 'take'} the MYTHRIL role ${on ? 'to' : 'from'} ${discordUserId}; check Manage Roles and that the bot's role sits above it.`);
+  }
+}
+
 /** The name of the Elite role, for messages; "Elite Supporter" when it is not found. */
 export function eliteRoleName(client: Client): string {
   const guild = client.guilds.cache.get(env.DISCORD_GUILD_ID);
@@ -239,7 +311,9 @@ export function premiumFileMessage(file: Pick<PremiumFile, 'fileName' | 'content
             ? `\`3\` Get your code with **Generate** in <#${licenceChannelId}> and enter it on the Zen.`
             : '`3` Get your code with **Generate** on the license panel and enter it on the Zen.',
           '',
-          gameId === DEFAULT_GAME_ID
+          game.addOn
+            ? `Keep this file to yourself: it only unlocks with your own ${game.name} code, and every copy is personal to the member it was sent to. When a new version comes out, press **Download ${game.name}** on the Upgrade panel.`
+            : gameId === DEFAULT_GAME_ID
             ? 'Keep this file to yourself: it only unlocks with your own code, and every copy is personal to the member it was sent to. When a new version comes out, press **Download Premium** on the license panel.'
             : `Keep this file to yourself: it only unlocks with your own ${game.name} code, and every copy is personal to the member it was sent to. When a new version comes out, press **Download Premium** in the ${game.name} script channel.`,
         ].join('\n'),
@@ -455,6 +529,10 @@ export async function handlePremiumInteraction(interaction: Interaction): Promis
   const { name } = gameById(game);
   await interaction.deferReply({ ephemeral: true });
   const owner = Boolean(env.OWNER_USER_ID) && interaction.user.id === env.OWNER_USER_ID;
+  if (gameById(game).addOn && !owner && !(await isMythrilMember(interaction.client, interaction.user.id))) {
+    await interaction.editReply(notice(`The ${name} script is for **${name}** members. Press **Upgrade** on the Upgrade panel to join.`, { tone: 'muted' }));
+    return true;
+  }
   const allowed = owner || (await isEliteMember(interaction.client, interaction.user.id)) || (await isSubscriber(interaction.user.id));
   if (!allowed) {
     await interaction.editReply(

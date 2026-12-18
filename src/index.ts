@@ -15,6 +15,7 @@ import { ensureGameDesks } from './license/gameDesk.js';
 import { startBoostRewards } from './license/boostRewards.js';
 import { ensureEliteHub } from './premium/eliteHub.js';
 import { ensureResetChannel } from './premium/resetChannel.js';
+import { ensureUpgradeChannel } from './premium/upgradeChannel.js';
 import { ensureSettingsPanel } from './settings/settingsPanel.js';
 import { ensureBugPanel } from './bugs/bugReports.js';
 import { ensureReviewPanel } from './reviews/reviews.js';
@@ -36,7 +37,7 @@ import { initScriptStatus, onPremiumRelease } from './scripts/scriptStatus.js';
 import { loadSupportHours, onSupportStatusChange, startSupportHoursWatch } from './tickets/supportHours.js';
 import { startHelpCleanup } from './help/helpCleanup.js';
 import { hasLiveSubscription, initPayments, paymentsConfigured } from './payments/stripeBilling.js';
-import { initPremium, onPremiumEnded, onPremiumPaid } from './premium/premium.js';
+import { initPremium, onMythrilPlan, onPremiumEnded, onPremiumPaid } from './premium/premium.js';
 import { startHttpServer } from './server/httpServer.js';
 import { initAnnouncements } from './announcements/announcements.js';
 
@@ -210,6 +211,7 @@ async function start(): Promise<void> {
     grantUntil: (discordUserId, until) => grantPaidUntil(client, discordUserId, until),
     onPaid: (discordUserId, first) => onPremiumPaid(client, discordUserId, first),
     onEnded: (discordUserId) => onPremiumEnded(client, discordUserId),
+    onMythril: (discordUserId, on) => onMythrilPlan(client, discordUserId, on),
     onResetPaid: (discordUserId, game) => resetDailyLimitPaid(client, discordUserId, game),
     canPayReset: (discordUserId, game) => resetCheckoutRefusal(client, discordUserId, game),
   });
@@ -221,6 +223,7 @@ async function start(): Promise<void> {
   startBoostRewards(client);
   await ensureEliteHub(client);
   await ensureResetChannel(client);
+  await ensureUpgradeChannel(client);
   await loadSupportHours();
   await initTickets(client, { assistant, memory: conversationMemory });
   await ensureHelpPanel(client);

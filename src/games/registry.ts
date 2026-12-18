@@ -7,7 +7,7 @@ import { scriptOf } from '../scripts/scriptStatusRules.js';
  * license key, so a code made for one game never unlocks another. A game's license tools live in its script
  * channel (the one its status card is in). To add a game, add it here and to SCRIPTS in scriptStatusRules.ts.
  */
-export type GameId = 'dayz' | 'bf6' | 'gta5';
+export type GameId = 'dayz' | 'bf6' | 'gta5' | 'mythril';
 
 export class Game {
   constructor(
@@ -18,6 +18,11 @@ export class Game {
     readonly colour: number,
     /** The environment variable holding this game's license key. */
     private readonly secret: () => string | undefined,
+    /**
+     * Sold on its own rather than part of Premium (T.C.P MYTHRIL): its file and codes are for its own role only,
+     * it is never sent to Premium members, and its tools live on the Upgrade panel instead of a script channel.
+     */
+    readonly addOn = false,
   ) {}
 
   /** This game's license key, or null when it is not set (or malformed): then no codes can be made for it. */
@@ -61,12 +66,13 @@ export class Game {
 
   /** The game's script channel, where its status card and license tools are. */
   get scriptChannelId(): string | undefined {
+    if (this.addOn) return env.UPGRADE_CHANNEL_ID;
     return scriptOf(this.id)?.channelId;
   }
 
   /** Whether this game's license tools are posted in its script channel: desks on, a key, and a channel. */
   get hasDesk(): boolean {
-    return desksEnabled() && this.hasLicenseKey && Boolean(this.scriptChannelId);
+    return !this.addOn && desksEnabled() && this.hasLicenseKey && Boolean(this.scriptChannelId);
   }
 }
 
@@ -77,7 +83,11 @@ export const GAMES: readonly Game[] = [
   new Game('dayz', 'DayZ', 0xe8352b, () => env.LICENSE_SECRET),
   new Game('bf6', 'Battlefield 6', 0x4c9bff, () => env.LICENSE_SECRET_BF6),
   new Game('gta5', 'GTA V', 0x57c84d, () => env.LICENSE_SECRET_GTA5),
+  new Game('mythril', 'MYTHRIL', 0x266eff, () => env.LICENSE_SECRET_MYTHRIL, true),
 ];
+
+/** T.C.P MYTHRIL, the add-on sold on the Upgrade panel. */
+export const MYTHRIL_GAME_ID: GameId = 'mythril';
 
 export function isGameId(value: string): value is GameId {
   return GAMES.some((game) => game.id === value);
@@ -107,6 +117,8 @@ export function desksEnabled(): boolean {
 export function licenseChannelId(game: GameId = DEFAULT_GAME_ID): string | undefined {
   if (game === DEFAULT_GAME_ID && env.LICENSE_CHANNEL_ID) return env.LICENSE_CHANNEL_ID;
   const found = gameById(game);
+  // MYTHRIL's Generate and Download buttons are on the Upgrade panel.
+  if (found.addOn) return found.hasLicenseKey ? found.scriptChannelId : undefined;
   return found.hasDesk ? found.scriptChannelId : undefined;
 }
 

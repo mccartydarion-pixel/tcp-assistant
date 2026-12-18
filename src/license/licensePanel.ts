@@ -31,7 +31,7 @@ import { notice } from '../bot/embeds.js';
 import { ANNOUNCE_BUTTON_ID, ANNOUNCE_FLYER_BUTTON_ID } from '../owner/announcer.js';
 import { manageButton, paymentButtons, paymentsEnabled, planButtons, priceText, renewsAutomatically, resetButton, resetPriceText, subscriptionSummary, yearlyPriceText } from '../payments/stripeBilling.js';
 import { jsonStore } from '../database/jsonStore.js';
-import { eliteRoleName, isEliteMember, premiumDownloadButtons, setEliteRole } from '../premium/premium.js';
+import { eliteRoleName, isEliteMember, isMythrilMember, premiumDownloadButtons, setEliteRole } from '../premium/premium.js';
 import { DEFAULT_GAME_ID, GAMES, gameById, gameOfId, idForGame, licenseChannelId, type Game, type GameId } from '../games/registry.js';
 
 const PREFIX = 'tcp-license:';
@@ -587,10 +587,17 @@ async function handleAdmin(interaction: Interaction, records: LicenseStore): Pro
   return false;
 }
 
-/** Only Elite Supporters and the owner can generate codes. */
-async function mayGenerate(client: Client, userId: string): Promise<boolean> {
+/** Only Elite Supporters and the owner can generate codes; MYTHRIL's codes only its own members. */
+async function mayGenerate(client: Client, userId: string, game: Game): Promise<boolean> {
   if (env.OWNER_USER_ID && userId === env.OWNER_USER_ID) return true;
+  if (game.addOn) return isMythrilMember(client, userId);
   return isEliteMember(client, userId);
+}
+
+/** The refusal for a member who may not make this game's codes. */
+function notAllowedReply(client: Client, game: Game) {
+  if (!game.addOn) return eliteOnlyReply(client);
+  return notice(`${game.name} codes are for **${game.name}** members. Press **Upgrade** on the Upgrade panel to join.`, { title: `${game.name} members only`, tone: 'muted' });
 }
 
 function eliteOnlyReply(client: Client) {
@@ -708,8 +715,8 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
       await interaction.reply({ ...notice(`${game.name} codes are not available yet. Watch this channel: they open with the ${game.name} release.`, { tone: 'muted' }), ephemeral: true });
       return true;
     }
-    if (!(await mayGenerate(interaction.client, interaction.user.id))) {
-      await interaction.reply({ ...eliteOnlyReply(interaction.client), ephemeral: true });
+    if (!(await mayGenerate(interaction.client, interaction.user.id, game))) {
+      await interaction.reply({ ...notAllowedReply(interaction.client, game), ephemeral: true });
       return true;
     }
     const input = new TextInputBuilder()
@@ -755,9 +762,9 @@ export async function handleLicenseInteraction(interaction: Interaction): Promis
   const isOwner = Boolean(env.OWNER_USER_ID) && userId === env.OWNER_USER_ID;
 
   // Codes are for Elite Supporters. Checked again here: the role may have gone while the form was open.
-  if (!(await mayGenerate(interaction.client, userId))) {
-    logger.info(`[TCP License] Refused ${userId}: not an Elite Supporter`);
-    await interaction.editReply(eliteOnlyReply(interaction.client));
+  if (!(await mayGenerate(interaction.client, userId, game))) {
+    logger.info(`[TCP License] Refused ${userId}: not allowed ${game.name} codes`);
+    await interaction.editReply(notAllowedReply(interaction.client, game));
     return true;
   }
   const days = daysLeft(await store.getExpiry(userId), now);
